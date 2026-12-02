@@ -6,7 +6,10 @@ import random
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-DATA_DIR = Path(__file__).parent / "data"
+# On Toolforge, the web service and the daily job run in different
+# containers. They can only share files in the tool's home directory,
+# which is in $TOOL_DATA_DIR. Locally, we use the folder of this file.
+DATA_DIR = Path(os.environ.get("TOOL_DATA_DIR", Path(__file__).parent)) / "data"
 ADMINS_FILE = DATA_DIR / "admins.json"
 TARGETS_FILE = DATA_DIR / "targets.json"
 

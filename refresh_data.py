@@ -12,9 +12,10 @@ import os
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import requests
+
+from game import ADMINS_FILE
 
 ENWIKI_API = "https://en.wikipedia.org/w/api.php"
 META_API = "https://meta.wikimedia.org/w/api.php"
@@ -25,8 +26,6 @@ USER_AGENT = (
     "Adminguessr/0.1 (https://adminguessr.toolforge.org/; "
     "https://github.com/Samwalton9/Adminguessr)"
 )
-
-DATA_FILE = Path(__file__).parent / "data" / "admins.json"
 
 # Log types that count as administrator actions.
 ADMIN_LOG_TYPES = ["delete", "block", "protect", "rights"]
@@ -236,14 +235,14 @@ def main():
             "projects": fetch_other_projects(admin["name"]),
         })
 
-    DATA_FILE.parent.mkdir(exist_ok=True)
+    ADMINS_FILE.parent.mkdir(exist_ok=True)
     # Write to a temporary file first, so that the web app never reads
     # a file that is only partly written.
-    temporary_file = DATA_FILE.with_suffix(".tmp")
+    temporary_file = ADMINS_FILE.with_suffix(".tmp")
     with open(temporary_file, "w") as file:
         json.dump({"updated": now.isoformat(), "admins": admin_rows}, file, indent=1)
-    os.replace(temporary_file, DATA_FILE)
-    print(f"Wrote {len(admin_rows)} admins to {DATA_FILE}.")
+    os.replace(temporary_file, ADMINS_FILE)
+    print(f"Wrote {len(admin_rows)} admins to {ADMINS_FILE}.")
 
 
 if __name__ == "__main__":

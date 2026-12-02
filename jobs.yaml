@@ -1,9 +1,15 @@
-# Toolforge jobs for this tool. Load them with:
+# Toolforge jobs for this tool. Copy this file to the tool's home
+# directory, then load the jobs with:
 #   toolforge jobs load jobs.yaml
 # See https://wikitech.wikimedia.org/wiki/Help:Toolforge/Running_jobs
 - name: refresh-data
-  image: python3.13
-  # Run late in the UTC day, so the data is new when the next game starts.
+  # The image that "toolforge build start" makes from this repository.
+  image: tool-adminguessr/tool-adminguessr:latest
+  # "refresh" is a command in the Procfile.
+  command: refresh
+  # Mount the tool's home directory, where the data is stored.
+  mount: all
+  # Run at a fixed time late in the UTC day, so the data does not change
+  # during a game day.
   schedule: "0 22 * * *"
-  command: cd $HOME/www/python/src && $HOME/www/python/venv/bin/python refresh_data.py
   emails: onfailure

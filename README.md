@@ -39,25 +39,55 @@ Then open http://127.0.0.1:5000/.
 
 ## Run it on Toolforge
 
-These steps assume the tool is called `adminguessr`.
+The tool uses the Toolforge
+[Build Service](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Building_container_images).
+It makes a container image from this Git repository. The `Procfile` tells
+the image how to start the website (`web`) and how to refresh the data
+(`refresh`). `.python-version` sets the Python version.
+
+The website and the daily job run in different containers, so they keep
+the data in the tool's home directory (`$TOOL_DATA_DIR/data`). This is
+why they both need `--mount=all`.
+
+These steps assume the tool is called `adminguessr`. Push your changes to
+GitHub first, because the Build Service gets the code from there.
 
 ```
 ssh login.toolforge.org
 become adminguessr
-git clone https://github.com/Samwalton9/Adminguessr.git ~/www/python/src
 
-# Make the virtual environment inside the same image that the tool uses.
-webservice python3.13 shell
-python3 -m venv ~/www/python/venv
-~/www/python/venv/bin/pip install -r ~/www/python/src/requirements.txt
-exit
+# Make the image, and wait for "Status: ok".
+toolforge build start https://github.com/Samwalton9/Adminguessr.git
+toolforge build show
 
-# Get the data for the first time, then refresh it every day.
-toolforge jobs run first-refresh --image python3.13 --wait \
-    --command 'cd $HOME/www/python/src && $HOME/www/python/venv/bin/python refresh_data.py'
-toolforge jobs load ~/www/python/src/jobs.yaml
+# Get the data for the first time. This takes about 15 minutes.
+toolforge jobs run first-refresh --image tool-adminguessr/tool-adminguessr:latest \
+    --command refresh --mount=all --wait 1800
 
-webservice python3.13 start
+# Refresh the data every day.
+curl -o ~/jobs.yaml https://raw.githubusercontent.com/Samwalton9/Adminguessr/main/jobs.yaml
+toolforge jobs load ~/jobs.yaml
+
+# Start the website. The service.template file lets later
+# "toolforge webservice" commands use the same settings.
+printf 'type: buildservice\nmount: all\n' > ~/service.template
+toolforge webservice start
 ```
 
-To deploy changes later: `cd ~/www/python/src && git pull && webservice restart`.
+To deploy changes later, push them to GitHub, then:
+
+```
+toolforge build start https://github.com/Samwalton9/Adminguessr.git
+toolforge webservice restart
+```
+
+The daily job uses the new image the next time it runs. To see the logs,
+use `toolforge webservice buildservice logs -f` or
+`toolforge jobs logs refresh-data`.
+
+## License
+
+The code of Adminguessr is under the MIT License (see `LICENSE`).
+The files in `static/vendor/` have their own licenses, which are in the
+same folders: Codex and the Codex design tokens use GPL-2.0-or-later, and
+Vue uses MIT.
