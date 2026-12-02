@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- Tell the browser that the page supports light and dark mode. -->
+	<meta name="color-scheme" content="light dark">
+	<title>Adminguessr</title>
+	<!--
+		The Codex design tokens (colours). The dark mode file changes
+		them, but only if the player's device uses dark mode.
+	-->
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-root.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-mode-dark.css') }}" media="(prefers-color-scheme: dark)">
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex/codex.style.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+	<header>
+		<h1>Adminguessr</h1>
+		<p>
+			Guess today's English Wikipedia administrator in {{ max_guesses }} tries.
+			After each guess, each column shows how close you are:
+			<span class="facet--match">green</span> is a match,
+			<span class="facet--partial">yellow</span> is a partial match and
+			<span class="facet--miss">red</span> is not a match.
+			An arrow (↑ or ↓) shows if the answer is higher or lower.
+		</p>
+	</header>
+
+	<main id="app">
+		<p>Loading…</p>
+	</main>
+
+	{#
+		This is the Vue template for the game. The "raw" tags stop Flask from
+		reading the double curly brackets, because Vue uses them too.
+	#}
+	{% raw %}
+	<template id="game-template">
+		<cdx-message v-if="errorMessage" type="error">{{ errorMessage }}</cdx-message>
+
+		<!--
+			The autocomplete and data-*-ignore attributes stop password
+			managers from treating the guess box as a login field.
+		-->
+		<form v-if="status === 'playing'" class="guess-form" @submit.prevent="submitGuess">
+			<cdx-lookup
+				v-model:selected="selectedName"
+				v-model:input-value="inputValue"
+				:menu-items="menuItems"
+				:menu-config="{ visibleItemLimit: 8 }"
+				:disabled="adminNames.length === 0"
+				name="guess"
+				placeholder="Type your guess"
+				aria-label="Your guess"
+				autocomplete="off"
+				data-lpignore="true"
+				data-1p-ignore
+				@input="onInput"
+			>
+				<template #no-results>No matching admins.</template>
+			</cdx-lookup>
+			<cdx-button action="progressive" weight="primary" :disabled="!selectedName">
+				Guess
+			</cdx-button>
+		</form>
+		<p v-if="status === 'playing' && adminNames.length > 0" class="guesses-left">
+			Guesses left: {{ maxGuesses - guesses.length }}
+		</p>
+
+		<cdx-message v-if="status === 'won'" type="success">
+			You got it in {{ guesses.length }}! Today's admin is <strong>{{ guesses[guesses.length - 1].name }}</strong>.
+		</cdx-message>
+		<cdx-message v-if="status === 'lost' && answer" type="warning">
+			Out of guesses. Today's admin is <strong>{{ answer.name }}</strong>.
+		</cdx-message>
+
+		<!-- The result in a text that the player can copy and share. -->
+		<div v-if="status !== 'playing'" class="share">
+			<pre class="share-text">{{ shareText }}</pre>
+			<cdx-button @click="copyShareText">
+				{{ shareTextCopied ? 'Copied!' : 'Copy result' }}
+			</cdx-button>
+		</div>
+
+		<!-- What the player knows so far: the facets that a guess matched. -->
+		<div v-if="status === 'playing' && knownFacets.length > 0" class="guess-table-wrapper">
+			<table class="guess-table summary-table">
+				<caption>Summary</caption>
+				<thead>
+					<tr>
+						<th v-for="facet in knownFacets" scope="col">
+							<span v-if="facet.description" v-tooltip="facet.description" tabindex="0" class="has-tooltip">{{ facet.label }}</span>
+							<template v-else>{{ facet.label }}</template>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td v-for="facet in knownFacets" :class="'facet--' + facet.result">
+							{{ formatValue(facet.value) }}
+							<span class="visually-hidden">({{ resultText(facet) }})</span>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div v-if="tableRows.length > 0" class="guess-table-wrapper">
+			<table class="guess-table">
+				<thead>
+					<tr>
+						<th scope="col">Admin</th>
+						<th v-for="facet in tableRows[0].facets" scope="col">
+							<!-- tabindex lets keyboard users focus the header to see the tooltip. -->
+							<span v-if="facet.description" v-tooltip="facet.description" tabindex="0" class="has-tooltip">{{ facet.label }}</span>
+							<template v-else>{{ facet.label }}</template>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr v-for="row in tableRows" :class="{ 'answer-row': row.isAnswer }">
+						<th scope="row">{{ row.name }}</th>
+						<td v-for="facet in row.facets" :class="'facet--' + facet.result">
+							{{ formatValue(facet.value) }}
+							<span v-if="facet.hint" :title="hintText(facet.hint)">{{ facet.hint === 'higher' ? '↑' : '↓' }}</span>
+							<span class="visually-hidden">({{ resultText(facet) }})</span>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<p v-if="updated" class="updated">Admin data last updated: {{ updated }}</p>
+	</template>
+	{% endraw %}
+
+	<script src="{{ url_for('static', filename='vendor/vue/vue.global.prod.js') }}"></script>
+	<script src="{{ url_for('static', filename='vendor/codex/codex.umd.js') }}"></script>
+	<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

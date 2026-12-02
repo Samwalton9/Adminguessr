@@ -1,0 +1,149 @@
+/*
+ * Styles for the game page. Codex styles the components (lookup, buttons,
+ * messages). This file styles the rest of the page. The colours are
+ * Codex design tokens: https://doc.wikimedia.org/codex/latest/design-tokens/
+ * The tokens have different values in dark mode (see index.html).
+ */
+
+body {
+	max-width: 1100px;
+	margin: 0 auto;
+	padding: 16px;
+	background-color: var(--background-color-base);
+	color: var(--color-base);
+	font-family: -apple-system, 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Lato', 'Helvetica', 'Arial', sans-serif;
+	line-height: 1.6;
+}
+
+h1 {
+	font-family: 'Linux Libertine', 'Georgia', 'Times', serif;
+	font-weight: normal;
+	margin-bottom: 0;
+}
+
+footer {
+	margin-top: 32px;
+	color: var(--color-subtle);
+	font-size: 0.875em;
+}
+
+.guess-form {
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.guess-form .cdx-lookup {
+	flex-grow: 1;
+	max-width: 400px;
+}
+
+.guesses-left,
+.updated {
+	color: var(--color-subtle);
+	font-size: 0.875em;
+}
+
+.cdx-message {
+	margin: 16px 0;
+}
+
+/* Show the share text with the copy button under it, both centred. */
+.share {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+.share-text {
+	margin: 0;
+	padding: 8px 16px;
+	border: 1px solid var(--border-color-base);
+	background-color: var(--background-color-neutral-subtle);
+	font-family: inherit;
+	text-align: left;
+}
+
+/* Let the table scroll sideways on small screens, instead of the whole page. */
+.guess-table-wrapper {
+	overflow-x: auto;
+}
+
+.guess-table {
+	border-collapse: collapse;
+	width: 100%;
+	margin-top: 16px;
+}
+
+.guess-table th,
+.guess-table td {
+	border: 1px solid var(--border-color-base);
+	padding: 8px;
+	text-align: center;
+	vertical-align: middle;
+}
+
+.guess-table thead th {
+	background-color: var(--background-color-interactive);
+}
+
+/* A dotted underline shows that the header has a tooltip. */
+.has-tooltip {
+	border-bottom: 1px dotted currentColor;
+	cursor: help;
+}
+
+.guess-table tbody th {
+	text-align: left;
+}
+
+.answer-row th {
+	font-style: italic;
+}
+
+.facet--match {
+	background-color: var(--background-color-success-subtle);
+	color: var(--color-success);
+}
+
+.facet--partial {
+	background-color: var(--background-color-warning-subtle);
+	color: var(--color-warning);
+}
+
+.facet--miss {
+	background-color: var(--background-color-error-subtle);
+	color: var(--color-error);
+}
+
+/* In the summary table, for facets that no guess has matched yet. */
+.facet--unknown {
+	background-color: var(--background-color-neutral-subtle);
+	color: var(--color-subtle);
+}
+
+.summary-table caption {
+	font-weight: bold;
+	text-align: left;
+	margin-bottom: 4px;
+}
+
+/* Words in the instructions that name a colour. */
+header .facet--match,
+header .facet--partial,
+header .facet--miss {
+	padding: 0 4px;
+	font-weight: bold;
+}
+
+/* Text for screen readers only. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}

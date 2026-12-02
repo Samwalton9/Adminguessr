@@ -1,0 +1,9 @@
+# Toolforge jobs for this tool. Load them with:
+#   toolforge jobs load jobs.yaml
+# See https://wikitech.wikimedia.org/wiki/Help:Toolforge/Running_jobs
+- name: refresh-data
+  image: python3.13
+  # Run late in the UTC day, so the data is new when the next game starts.
+  schedule: "0 22 * * *"
+  command: cd $HOME/www/python/src && $HOME/www/python/venv/bin/python refresh_data.py
+  emails: onfailure

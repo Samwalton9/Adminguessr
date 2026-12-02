@@ -1,2 +1,6 @@
 .idea/
 .DS_Store
+.venv/
+__pycache__/
+# Created by refresh_data.py and the web app.
+data/

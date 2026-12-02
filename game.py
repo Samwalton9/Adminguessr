@@ -1,0 +1,196 @@
+"""Game rules: the daily target and the comparison between two admins."""
+
+import json
+import os
+import random
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+DATA_DIR = Path(__file__).parent / "data"
+ADMINS_FILE = DATA_DIR / "admins.json"
+TARGETS_FILE = DATA_DIR / "targets.json"
+
+MAX_GUESSES = 5
+
+# Do not pick an admin who was the target in this many previous days.
+NO_REPEAT_DAYS = 30
+
+# The lower bound of each bucket, and the label to show for it.
+EDIT_COUNT_BUCKETS = [
+    (0, "Under 25,000"),
+    (25_000, "25,000–49,999"),
+    (50_000, "50,000–99,999"),
+    (100_000, "100,000–199,999"),
+    (200_000, "200,000–499,999"),
+    (500_000, "500,000+"),
+]
+ADMIN_ACTION_BUCKETS = [
+    (0, "Under 25"),
+    (25, "25–99"),
+    (100, "100–499"),
+    (500, "500+"),
+]
+
+
+def utc_today():
+    return datetime.now(timezone.utc).date()
+
+
+def load_admin_data():
+    """Return the contents of admins.json, or None if it does not exist yet."""
+    if not ADMINS_FILE.exists():
+        return None
+    with open(ADMINS_FILE) as file:
+        return json.load(file)
+
+
+def get_target(today, admins):
+    """Return the target admin for the date `today`.
+
+    The first request of each day picks the target and saves it in
+    targets.json. We save a copy of the admin's information, so the
+    answer does not change if the data is refreshed during the day.
+    """
+    targets = {}
+    if TARGETS_FILE.exists():
+        with open(TARGETS_FILE) as file:
+            targets = json.load(file)
+
+    if today.isoformat() in targets:
+        return targets[today.isoformat()]
+
+    recent_target_names = {
+        target["name"]
+        for target_date, target in targets.items()
+        if today - date.fromisoformat(target_date) <= timedelta(days=NO_REPEAT_DAYS)
+    }
+    candidates = [admin for admin in admins if admin["name"] not in recent_target_names]
+    if not candidates:
+        candidates = admins
+
+    # Use the date as the random seed. Then two requests that arrive at
+    # the same time pick the same admin.
+    candidates.sort(key=lambda admin: admin["name"])
+    target = random.Random(today.isoformat()).choice(candidates)
+
+    # Only keep recent targets, so the file does not grow forever.
+    targets = {
+        target_date: old_target
+        for target_date, old_target in targets.items()
+        if today - date.fromisoformat(target_date) <= timedelta(days=NO_REPEAT_DAYS)
+    }
+    targets[today.isoformat()] = target
+    DATA_DIR.mkdir(exist_ok=True)
+    temporary_file = TARGETS_FILE.with_suffix(".tmp")
+    with open(temporary_file, "w") as file:
+        json.dump(targets, file, indent=1)
+    os.replace(temporary_file, TARGETS_FILE)
+    return target
+
+
+def bucket_index(value, buckets):
+    """Return the position of the bucket that `value` is in."""
+    index = 0
+    for position, (lower_bound, _label) in enumerate(buckets):
+        if value >= lower_bound:
+            index = position
+    return index
+
+
+def compare_ordered(guessed_value, target_value):
+    """Compare two values that can be higher or lower than each other.
+
+    Returns the result and a hint that tells if the target is higher or lower.
+    """
+    if guessed_value == target_value:
+        return "match", None
+    if guessed_value is None or target_value is None:
+        return "miss", None
+    if target_value > guessed_value:
+        return "miss", "higher"
+    return "miss", "lower"
+
+
+def compare_lists(guessed_values, target_values):
+    """Compare two lists, such as user groups. Some shared values give a partial match."""
+    guessed_set = set(guessed_values)
+    target_set = set(target_values)
+    if guessed_set == target_set:
+        return "match"
+    if guessed_set & target_set:
+        return "partial"
+    return "miss"
+
+
+def make_facet(label, value, result, hint=None, description=None):
+    return {
+        "label": label,
+        "value": value,
+        "result": result,
+        "hint": hint,
+        # The page shows the description as a tooltip on the column header.
+        "description": description,
+    }
+
+
+def describe_buckets(buckets):
+    """Return a text that lists all the buckets, e.g. "Groups: Under 25 · 25–99 · ..."."""
+    return "Groups: " + " · ".join(label for _lower_bound, label in buckets)
+
+
+def compare(guessed, target):
+    """Compare the guessed admin with the target admin.
+
+    Returns one dictionary for each facet. Each one has the guessed
+    admin's value, the result ("match", "partial" or "miss") and,
+    for some facets, a hint ("higher" or "lower").
+    """
+    guessed_letter = guessed["name"][0].upper()
+    target_letter = target["name"][0].upper()
+
+    guessed_edits = bucket_index(guessed["edit_count"], EDIT_COUNT_BUCKETS)
+    target_edits = bucket_index(target["edit_count"], EDIT_COUNT_BUCKETS)
+
+    guessed_actions = bucket_index(guessed["admin_actions"], ADMIN_ACTION_BUCKETS)
+    target_actions = bucket_index(target["admin_actions"], ADMIN_ACTION_BUCKETS)
+
+    return [
+        make_facet(
+            "First letter", guessed_letter,
+            *compare_ordered(guessed_letter, target_letter),
+            description=(
+                "The first letter of the username. ↑ means the answer is later "
+                "in the alphabet, and ↓ means it is earlier."
+            ),
+        ),
+        make_facet(
+            "Registered", guessed["registration_year"] or "Unknown",
+            *compare_ordered(guessed["registration_year"], target["registration_year"]),
+        ),
+        make_facet(
+            "Became admin", guessed["admin_year"] or "Unknown",
+            *compare_ordered(guessed["admin_year"], target["admin_year"]),
+            description=(
+                "The year of the user's first promotion to admin. For some "
+                "admins this is unknown, for example if they were renamed."
+            ),
+        ),
+        make_facet(
+            "Edit count", EDIT_COUNT_BUCKETS[guessed_edits][1],
+            *compare_ordered(guessed_edits, target_edits),
+            description=describe_buckets(EDIT_COUNT_BUCKETS),
+        ),
+        make_facet(
+            "Admin actions (30 days)", ADMIN_ACTION_BUCKETS[guessed_actions][1],
+            *compare_ordered(guessed_actions, target_actions),
+            description=describe_buckets(ADMIN_ACTION_BUCKETS),
+        ),
+        make_facet(
+            "User groups", guessed["groups"],
+            compare_lists(guessed["groups"], target["groups"]),
+        ),
+        make_facet(
+            "Other projects (1,000+ edits)", guessed["projects"],
+            compare_lists(guessed["projects"], target["projects"]),
+        ),
+    ]
