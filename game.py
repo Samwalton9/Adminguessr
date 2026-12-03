@@ -15,6 +15,10 @@ TARGETS_FILE = DATA_DIR / "targets.json"
 
 MAX_GUESSES = 10
 
+# After the last wrong guess, the player can choose the target from
+# this many admins.
+LAST_CHANCE_OPTION_COUNT = 4
+
 # Do not pick an admin who was the target in this many previous days.
 NO_REPEAT_DAYS = 30
 
@@ -111,6 +115,23 @@ def save_target(today, target, targets):
     with open(temporary_file, "w") as file:
         json.dump(targets, file, indent=1)
     os.replace(temporary_file, TARGETS_FILE)
+
+
+def choose_last_chance_options(target, admins, guessed_names, random_generator):
+    """Return the names for the player's last chance, in a random order.
+
+    The names are the target and some random admins that the player
+    did not guess.
+    """
+    other_names = sorted(
+        admin["name"]
+        for admin in admins
+        if admin["name"] != target["name"] and admin["name"] not in guessed_names
+    )
+    wrong_count = min(LAST_CHANCE_OPTION_COUNT - 1, len(other_names))
+    option_names = random_generator.sample(other_names, wrong_count) + [target["name"]]
+    random_generator.shuffle(option_names)
+    return option_names
 
 
 def bucket_index(value, buckets):

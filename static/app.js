@@ -71,8 +71,13 @@ createApp( {
 			updated: null,
 			// One entry for each guess, as returned by /api/guess.
 			guesses: [],
-			// 'playing', 'won' or 'lost'.
+			// 'playing', 'last-chance', 'won' or 'lost'.
 			status: 'playing',
+			// The names that the player can choose from in the last chance.
+			lastChanceOptions: [],
+			// True while the page sends the last-chance choice, so the
+			// player cannot choose two names.
+			isSendingLastChance: false,
 			// Today's admin, after the player runs out of guesses.
 			answer: null,
 			selectedName: null,
@@ -106,7 +111,8 @@ createApp( {
 		},
 
 		// A text that the player can share. It shows the result of each
-		// guess as coloured squares, but not the names.
+		// guess as coloured squares, but not the names. A win with the
+		// last chance has one more guess than maxGuesses, e.g. "11/10".
 		shareText() {
 			const score = this.status === 'won' ? this.guesses.length : 'X';
 			const lines = [ `Adminguessr ${ this.gameDate } ${ score }/${ this.maxGuesses }` ];
@@ -154,6 +160,8 @@ createApp( {
 			this.guesses = progress.guesses;
 			this.status = progress.status;
 			this.answer = progress.answer;
+			// Progress from before the last chance was added does not have this.
+			this.lastChanceOptions = progress.lastChanceOptions || [];
 		}
 	},
 
@@ -180,28 +188,18 @@ createApp( {
 			this.errorMessage = null;
 
 			try {
-				const guessResult = await fetchJson( 'api/guess', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify( {
-						date: this.gameDate,
-						game_id: this.gameId,
-						name: this.selectedName,
-						earlier_guesses: this.guesses.map( ( guess ) => guess.name )
-					} )
-				} );
-				this.guesses.push( guessResult );
-
+				const guessResult = await this.sendGuess( this.selectedName );
 				if ( guessResult.correct ) {
 					this.status = 'won';
 				} else if ( this.guesses.length >= this.maxGuesses ) {
-					this.status = 'lost';
-					const answerParams = new URLSearchParams( { date: this.gameDate } );
-					// Targets from before game IDs were added do not have one.
-					if ( this.gameId !== null ) {
-						answerParams.set( 'game_id', this.gameId );
+					// Out of guesses: give the player one last chance.
+					const lastChanceParams = this.gameParams();
+					for ( const guess of this.guesses ) {
+						lastChanceParams.append( 'guessed', guess.name );
 					}
-					this.answer = await fetchJson( 'api/answer?' + answerParams );
+					const lastChance = await fetchJson( 'api/last-chance?' + lastChanceParams );
+					this.lastChanceOptions = lastChance.options;
+					this.status = 'last-chance';
 				}
 			} catch ( error ) {
 				this.errorMessage = error.message;
@@ -211,11 +209,63 @@ createApp( {
 			this.selectedName = null;
 			this.inputValue = '';
 			this.menuItems = [];
+			this.saveCurrentProgress();
+		},
+
+		// The player chooses one of the names in the last chance.
+		async chooseLastChance( name ) {
+			this.errorMessage = null;
+			this.isSendingLastChance = true;
+			try {
+				const guessResult = await this.sendGuess( name );
+				if ( guessResult.correct ) {
+					this.status = 'won';
+				} else {
+					this.status = 'lost';
+					this.answer = await fetchJson( 'api/answer?' + this.gameParams() );
+				}
+			} catch ( error ) {
+				this.errorMessage = error.message;
+				return;
+			} finally {
+				this.isSendingLastChance = false;
+			}
+			this.saveCurrentProgress();
+		},
+
+		// Send a guess to the API and add the result to the guesses.
+		async sendGuess( name ) {
+			const guessResult = await fetchJson( 'api/guess', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( {
+					date: this.gameDate,
+					game_id: this.gameId,
+					name: name,
+					earlier_guesses: this.guesses.map( ( guess ) => guess.name )
+				} )
+			} );
+			this.guesses.push( guessResult );
+			return guessResult;
+		},
+
+		// The URL parameters that tell the API which game this is.
+		gameParams() {
+			const params = new URLSearchParams( { date: this.gameDate } );
+			// Targets from before game IDs were added do not have one.
+			if ( this.gameId !== null ) {
+				params.set( 'game_id', this.gameId );
+			}
+			return params;
+		},
+
+		saveCurrentProgress() {
 			saveProgress( {
 				date: this.gameDate,
 				gameId: this.gameId,
 				guesses: this.guesses,
 				status: this.status,
+				lastChanceOptions: this.lastChanceOptions,
 				answer: this.answer
 			} );
 		},

@@ -6,6 +6,8 @@ this file. To run it locally:
     flask --app app run --debug
 """
 
+import random
+
 from flask import Flask, jsonify, render_template, request
 
 import game
@@ -77,6 +79,12 @@ def guess():
     if request_json.get("game_id") != target.get("game_id"):
         return jsonify(error=GAME_CHANGED_ERROR), 409
 
+    # The target is a copy from the start of the day, and the data can
+    # change after a refresh. For a correct guess, use the copy, so that
+    # all the facets match.
+    if guessed["name"] == target["name"]:
+        guessed = target
+
     return jsonify(
         name=guessed["name"],
         correct=guessed["name"] == target["name"],
@@ -85,6 +93,35 @@ def guess():
             earlier_admins + [guessed], target, admin_data["admins"]
         ),
     )
+
+
+@app.route("/api/last-chance")
+def last_chance():
+    """Return the names for the last chance, after the last wrong guess.
+
+    The page sends the names that the player guessed, with one
+    "guessed" parameter for each name.
+    """
+    today = game.utc_today()
+    if request.args.get("date") != today.isoformat():
+        return jsonify(error=NEW_DAY_ERROR), 409
+
+    admin_data = game.load_admin_data()
+    if admin_data is None:
+        return jsonify(error=NO_DATA_ERROR), 503
+
+    target = game.get_target(today, admin_data["admins"])
+    if request.args.get("game_id") != target.get("game_id"):
+        return jsonify(error=GAME_CHANGED_ERROR), 409
+
+    # Use the game as the random seed, so the options are the same each
+    # time the page asks with the same guesses. If they were different,
+    # a player could ask many times and find the name that is always there.
+    random_generator = random.Random(f"{today.isoformat()} {target.get('game_id')}")
+    options = game.choose_last_chance_options(
+        target, admin_data["admins"], set(request.args.getlist("guessed")), random_generator
+    )
+    return jsonify(options=options)
 
 
 @app.route("/api/answer")

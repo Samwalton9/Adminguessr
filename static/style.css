@@ -57,6 +57,18 @@ a:visited {
 	margin: 16px 0;
 }
 
+/* The last-chance text and the name buttons, centred. */
+.last-chance {
+	text-align: center;
+}
+
+.last-chance-options {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+}
+
 /* Show the share text with the copy button under it, both centred. */
 .share {
 	display: flex;

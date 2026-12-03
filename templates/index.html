@@ -82,15 +82,36 @@
 			</template>
 		</p>
 
-		<cdx-message v-if="status === 'won'" type="success">
+		<!-- After the last wrong guess, the player chooses from a few names. -->
+		<div v-if="status === 'last-chance'" class="last-chance">
+			<p>
+				<strong>Out of guesses! One last chance:</strong>
+				today's admin is one of these.
+			</p>
+			<div class="last-chance-options">
+				<cdx-button
+					v-for="name in lastChanceOptions"
+					:key="name"
+					:disabled="isSendingLastChance"
+					@click="chooseLastChance(name)"
+				>
+					{{ name }}
+				</cdx-button>
+			</div>
+		</div>
+
+		<cdx-message v-if="status === 'won' && guesses.length > maxGuesses" type="success">
+			You got it with your last chance! Today's admin is <strong>{{ guesses[guesses.length - 1].name }}</strong>.
+		</cdx-message>
+		<cdx-message v-else-if="status === 'won'" type="success">
 			You got it in {{ guesses.length }}! Today's admin is <strong>{{ guesses[guesses.length - 1].name }}</strong>.
 		</cdx-message>
 		<cdx-message v-if="status === 'lost' && answer" type="warning">
-			Out of guesses. Today's admin is <strong>{{ answer.name }}</strong>.
+			Not this time. Today's admin is <strong>{{ answer.name }}</strong>.
 		</cdx-message>
 
 		<!-- The result in a text that the player can copy and share. -->
-		<div v-if="status !== 'playing'" class="share">
+		<div v-if="status === 'won' || status === 'lost'" class="share">
 			<pre class="share-text">{{ shareText }}</pre>
 			<cdx-button @click="copyShareText">
 				{{ shareTextCopied ? 'Copied!' : 'Copy result' }}
@@ -98,7 +119,7 @@
 		</div>
 
 		<!-- What the player knows so far: the facets that a guess matched. -->
-		<div v-if="status === 'playing' && knownFacets.length > 0" class="guess-table-wrapper">
+		<div v-if="(status === 'playing' || status === 'last-chance') && knownFacets.length > 0" class="guess-table-wrapper">
 			<table class="guess-table summary-table">
 				<caption>Summary</caption>
 				<thead>
