@@ -10,6 +10,14 @@ const STORAGE_KEY = 'adminguessr-progress';
 // Show at most this many names in the dropdown.
 const MAX_MENU_ITEMS = 100;
 
+// The arrow and the text for each hint that the API can send.
+const HINTS = {
+	higher: { arrow: '↑', text: 'The answer is higher' },
+	lower: { arrow: '↓', text: 'The answer is lower' },
+	later: { arrow: '→', text: 'The answer is later in the alphabet' },
+	earlier: { arrow: '←', text: 'The answer is earlier in the alphabet' }
+};
+
 // The squares that show each facet result in the share text.
 const SHARE_SQUARES = { match: '🟩', partial: '🟨', miss: '🟥' };
 
@@ -235,8 +243,12 @@ createApp( {
 			return value;
 		},
 
+		hintArrow( hint ) {
+			return HINTS[ hint ].arrow;
+		},
+
 		hintText( hint ) {
-			return hint === 'higher' ? 'The answer is higher' : 'The answer is lower';
+			return HINTS[ hint ].text;
 		},
 
 		// Text for screen readers, because they cannot see the colours.

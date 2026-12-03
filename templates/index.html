@@ -24,7 +24,8 @@
 			<span class="facet--match">green</span> is a match,
 			<span class="facet--partial">yellow</span> is a partial match and
 			<span class="facet--miss">red</span> is not a match.
-			An arrow (↑ or ↓) shows if the answer is higher or lower.
+			An arrow shows if the answer is higher (↑) or lower (↓), or later (→)
+			or earlier (←) in the alphabet.
 		</p>
 		<p>
 			Selected administrators have made 5 or more administrator actions
@@ -131,7 +132,7 @@
 						<th scope="row">{{ row.name }}</th>
 						<td v-for="facet in row.facets" :class="'facet--' + facet.result">
 							{{ formatValue(facet.value) }}
-							<span v-if="facet.hint" :title="hintText(facet.hint)">{{ facet.hint === 'higher' ? '↑' : '↓' }}</span>
+							<span v-if="facet.hint" :title="hintText(facet.hint)">{{ hintArrow(facet.hint) }}</span>
 							<span class="visually-hidden">({{ resultText(facet) }})</span>
 						</td>
 					</tr>

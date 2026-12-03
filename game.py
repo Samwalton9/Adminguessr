@@ -168,10 +168,15 @@ def compare(guessed, target):
 
     Returns one dictionary for each facet. Each one has the guessed
     admin's value, the result ("match", "partial" or "miss") and,
-    for some facets, a hint ("higher" or "lower").
+    for some facets, a hint ("higher" or "lower", or "later" or
+    "earlier" for letters of the alphabet).
     """
     guessed_letter = guessed["name"][0].upper()
     target_letter = target["name"][0].upper()
+    letter_result, letter_hint = compare_ordered(guessed_letter, target_letter)
+    # The page shows "later" and "earlier" as → and ←, which is easier to
+    # understand for the alphabet than ↑ and ↓.
+    letter_hint = {"higher": "later", "lower": "earlier"}.get(letter_hint)
 
     guessed_edits = bucket_index(guessed["edit_count"], EDIT_COUNT_BUCKETS)
     target_edits = bucket_index(target["edit_count"], EDIT_COUNT_BUCKETS)
@@ -186,11 +191,10 @@ def compare(guessed, target):
 
     return [
         make_facet(
-            "First letter", guessed_letter,
-            *compare_ordered(guessed_letter, target_letter),
+            "First letter", guessed_letter, letter_result, letter_hint,
             description=(
-                "The first letter of the username. ↑ means the answer is later "
-                "in the alphabet, and ↓ means it is earlier."
+                "The first letter of the username. → means the answer is later "
+                "in the alphabet, and ← means it is earlier."
             ),
         ),
         make_facet(
