@@ -10,7 +10,7 @@ locally and on Toolforge.
 import json
 import os
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -18,7 +18,6 @@ import requests
 from game import ADMINS_FILE
 
 ENWIKI_API = "https://en.wikipedia.org/w/api.php"
-META_API = "https://meta.wikimedia.org/w/api.php"
 
 # Wikimedia asks all API clients to identify themselves.
 # See https://meta.wikimedia.org/wiki/User-Agent_policy
@@ -27,8 +26,14 @@ USER_AGENT = (
     "https://github.com/Samwalton9/Adminguessr)"
 )
 
-# Log types that count as administrator actions.
-ADMIN_LOG_TYPES = ["delete", "block", "protect", "rights"]
+# Log types that count as administrator actions, and the name to show
+# for each one.
+ADMIN_LOG_TYPES = {
+    "delete": "Deletions",
+    "block": "Blocks",
+    "protect": "Protections",
+    "rights": "User rights",
+}
 
 # Some entries in those logs are not admin actions. For example, page
 # movers can delete a redirect when they move a page over it.
@@ -41,9 +46,6 @@ ADMIN_ACTION_DAYS = 30
 
 # Groups that we do not show, because all admins have them.
 IGNORED_GROUPS = {"*", "user", "autoconfirmed", "extendedconfirmed", "sysop"}
-
-# Show other wikis where the admin has more than this many edits.
-MIN_PROJECT_EDITS = 1000
 
 # Wait this many seconds between API requests, so we do not send too many.
 SECONDS_BETWEEN_REQUESTS = 0.5
@@ -115,10 +117,13 @@ def fetch_admins():
 def count_admin_actions(since):
     """Count the admin actions each user made after the date `since`.
 
+    Returns a dictionary of username to a Counter, which has the number
+    of actions of each log type, e.g. {"Example": {"delete": 40, "block": 3}}.
+
     This reads the full logs for the period instead of one request per
     admin, because that needs far fewer requests.
     """
-    action_counts = Counter()
+    action_counts = defaultdict(Counter)
     for log_type in ADMIN_LOG_TYPES:
         print(f"Reading the {log_type} log...")
         for query in api_query_all(ENWIKI_API, {
@@ -132,25 +137,8 @@ def count_admin_actions(since):
                 full_action = f"{log_entry['type']}/{log_entry['action']}"
                 # Entries where the user is hidden do not have a "user" key.
                 if "user" in log_entry and full_action not in IGNORED_LOG_ACTIONS:
-                    action_counts[log_entry["user"]] += 1
+                    action_counts[log_entry["user"]][log_type] += 1
     return action_counts
-
-
-def fetch_other_projects(username):
-    """Return the other wikis where this user has more than MIN_PROJECT_EDITS edits."""
-    response_json = api_get(META_API, {
-        "action": "query",
-        "meta": "globaluserinfo",
-        "guiuser": username,
-        "guiprop": "merged",
-    })
-    accounts = response_json["query"]["globaluserinfo"].get("merged", [])
-    projects = []
-    for account in accounts:
-        if account["wiki"] != "enwiki" and account.get("editcount", 0) > MIN_PROJECT_EDITS:
-            # Show "commons.wikimedia.org" instead of "https://commons.wikimedia.org".
-            projects.append(account["url"].removeprefix("https://"))
-    return sorted(projects)
 
 
 def fetch_admin_year(username):
@@ -205,7 +193,7 @@ def main():
     # Leave out bot accounts, because the game is about people.
     active_admins = [
         admin for admin in admins
-        if action_counts[admin["name"]] >= MIN_ADMIN_ACTIONS
+        if action_counts[admin["name"]].total() >= MIN_ADMIN_ACTIONS
         and "bot" not in admin["groups"]
     ]
     print(f"{len(active_admins)} admins (not bots) made {MIN_ADMIN_ACTIONS} or more admin actions.")
@@ -221,18 +209,21 @@ def main():
             print(f"Getting more information: {number} of {len(active_admins)}...")
         # Some very old accounts do not have a registration date.
         registration = admin.get("registration")
+        # The log type with the most actions. If two types have the same
+        # number, this is the one that comes first in ADMIN_LOG_TYPES.
+        top_log_type = action_counts[admin["name"]].most_common(1)[0][0]
         admin_rows.append({
             "name": admin["name"],
             "edit_count": admin["editcount"],
             "registration_year": int(registration[:4]) if registration else None,
             "admin_year": fetch_admin_year(admin["name"]),
-            "admin_actions": action_counts[admin["name"]],
+            "admin_actions": action_counts[admin["name"]].total(),
+            "top_action": ADMIN_LOG_TYPES[top_log_type],
             "groups": sorted(
                 group_names[group_id]
                 for group_id in admin["groups"]
                 if group_id not in IGNORED_GROUPS
             ),
-            "projects": fetch_other_projects(admin["name"]),
         })
 
     ADMINS_FILE.parent.mkdir(exist_ok=True)

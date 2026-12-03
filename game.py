@@ -157,6 +157,11 @@ def compare(guessed, target):
     guessed_actions = bucket_index(guessed["admin_actions"], ADMIN_ACTION_BUCKETS)
     target_actions = bucket_index(target["admin_actions"], ADMIN_ACTION_BUCKETS)
 
+    # Data from before this facet was added does not have "top_action".
+    # This can happen for one day, until refresh_data.py runs.
+    guessed_top_action = guessed.get("top_action", "Unknown")
+    target_top_action = target.get("top_action", "Unknown")
+
     return [
         make_facet(
             "First letter", guessed_letter,
@@ -193,7 +198,34 @@ def compare(guessed, target):
             compare_lists(guessed["groups"], target["groups"]),
         ),
         make_facet(
-            "Other projects (1,000+ edits)", guessed["projects"],
-            compare_lists(guessed["projects"], target["projects"]),
+            "Top admin action", guessed_top_action,
+            "match" if guessed_top_action == target_top_action else "miss",
+            description=(
+                "The type of admin action that the user made most often "
+                "in the last 30 days."
+            ),
         ),
     ]
+
+
+def count_possible_admins(guessed_admins, target, admins):
+    """Return how many admins fit the clues from all the guesses so far.
+
+    An admin fits if each guess gives the same clues when we compare it
+    with that admin as when we compare it with the target. Admins that
+    the player already guessed do not fit.
+    """
+    guessed_names = {guessed["name"] for guessed in guessed_admins}
+    target_clues = [compare(guessed, target) for guessed in guessed_admins]
+
+    # The target always fits. We count it here and skip it in the loop,
+    # because the target is a copy from the start of the day, and the
+    # data in `admins` can be newer.
+    possible_count = 1
+    for admin in admins:
+        if admin["name"] in guessed_names or admin["name"] == target["name"]:
+            continue
+        admin_clues = [compare(guessed, admin) for guessed in guessed_admins]
+        if admin_clues == target_clues:
+            possible_count += 1
+    return possible_count

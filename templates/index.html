@@ -71,6 +71,9 @@
 		</form>
 		<p v-if="status === 'playing' && adminNames.length > 0" class="guesses-left">
 			Guesses left: {{ maxGuesses - guesses.length }}
+			<template v-if="possibleAdmins !== null">
+				· {{ possibleAdmins === 1 ? '1 admin fits' : possibleAdmins + ' admins fit' }} your clues
+			</template>
 		</p>
 
 		<cdx-message v-if="status === 'won'" type="success">

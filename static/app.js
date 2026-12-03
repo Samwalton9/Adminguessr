@@ -74,6 +74,16 @@ createApp( {
 	},
 
 	computed: {
+		// How many admins fit the clues so far, from the newest guess.
+		// Null before the first guess. It is also null for guesses that
+		// were saved before the game had this feature.
+		possibleAdmins() {
+			if ( this.guesses.length === 0 ) {
+				return null;
+			}
+			return this.guesses[ this.guesses.length - 1 ].possible_admins ?? null;
+		},
+
 		// The rows of the results table, newest first: the answer if the
 		// player lost, then the guesses.
 		tableRows() {
@@ -161,7 +171,11 @@ createApp( {
 				const guessResult = await fetchJson( 'api/guess', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify( { date: this.gameDate, name: this.selectedName } )
+					body: JSON.stringify( {
+						date: this.gameDate,
+						name: this.selectedName,
+						earlier_guesses: this.guesses.map( ( guess ) => guess.name )
+					} )
 				} );
 				this.guesses.push( guessResult );
 

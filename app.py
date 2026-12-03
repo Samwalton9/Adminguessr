@@ -37,7 +37,12 @@ def admin_list():
 
 @app.route("/api/guess", methods=["POST"])
 def guess():
-    """Compare a guessed admin with today's target."""
+    """Compare a guessed admin with today's target.
+
+    The page also sends the names of the player's earlier guesses, so we
+    can count how many admins fit all the clues. The server does not
+    store the guesses.
+    """
     today = game.utc_today()
     request_json = request.get_json(silent=True) or {}
     if request_json.get("date") != today.isoformat():
@@ -52,11 +57,25 @@ def guess():
     if guessed is None:
         return jsonify(error="That is not one of the admins you can guess."), 400
 
+    # Ignore earlier guesses that are not in the data. This can happen if
+    # the data was refreshed after the guess.
+    earlier_names = request_json.get("earlier_guesses")
+    if not isinstance(earlier_names, list):
+        earlier_names = []
+    earlier_admins = [
+        admins_by_name[name]
+        for name in earlier_names[:game.MAX_GUESSES]
+        if isinstance(name, str) and name in admins_by_name
+    ]
+
     target = game.get_target(today, admin_data["admins"])
     return jsonify(
         name=guessed["name"],
         correct=guessed["name"] == target["name"],
         facets=game.compare(guessed, target),
+        possible_admins=game.count_possible_admins(
+            earlier_admins + [guessed], target, admin_data["admins"]
+        ),
     )
 
 
