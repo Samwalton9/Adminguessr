@@ -1,6 +1,6 @@
 # Adminguessr
 
-A daily guessing game: find today's English Wikipedia administrator in five
+A daily guessing game: find today's English Wikipedia administrator in ten
 guesses. After each guess, the game shows how the guessed admin compares to
 the answer (edit count, user groups, registration year and more).
 

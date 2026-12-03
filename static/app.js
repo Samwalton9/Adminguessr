@@ -14,8 +14,8 @@ const MAX_MENU_ITEMS = 100;
 const HINTS = {
 	higher: { arrow: '↑', text: 'The answer is higher' },
 	lower: { arrow: '↓', text: 'The answer is lower' },
-	later: { arrow: '→', text: 'The answer is later in the alphabet' },
-	earlier: { arrow: '←', text: 'The answer is earlier in the alphabet' }
+	later: { arrow: '→', text: 'The answer is later' },
+	earlier: { arrow: '←', text: 'The answer is earlier' }
 };
 
 // The squares that show each facet result in the share text.

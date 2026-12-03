@@ -13,7 +13,7 @@ DATA_DIR = Path(os.environ.get("TOOL_DATA_DIR", Path(__file__).parent)) / "data"
 ADMINS_FILE = DATA_DIR / "admins.json"
 TARGETS_FILE = DATA_DIR / "targets.json"
 
-MAX_GUESSES = 5
+MAX_GUESSES = 10
 
 # Do not pick an admin who was the target in this many previous days.
 NO_REPEAT_DAYS = 30
@@ -136,6 +136,17 @@ def compare_ordered(guessed_value, target_value):
     return "miss", "lower"
 
 
+def compare_sequence(guessed_value, target_value):
+    """Compare two values in a sequence, such as letters or years.
+
+    This is the same as compare_ordered(), but the hint is "later" or
+    "earlier". The page shows them as → and ←, which are easier to
+    understand than ↑ and ↓ for the alphabet and for time.
+    """
+    result, hint = compare_ordered(guessed_value, target_value)
+    return result, {"higher": "later", "lower": "earlier"}.get(hint)
+
+
 def compare_lists(guessed_values, target_values):
     """Compare two lists, such as user groups. Some shared values give a partial match."""
     guessed_set = set(guessed_values)
@@ -168,15 +179,10 @@ def compare(guessed, target):
 
     Returns one dictionary for each facet. Each one has the guessed
     admin's value, the result ("match", "partial" or "miss") and,
-    for some facets, a hint ("higher" or "lower", or "later" or
-    "earlier" for letters of the alphabet).
+    for some facets, a hint ("higher", "lower", "later" or "earlier").
     """
     guessed_letter = guessed["name"][0].upper()
     target_letter = target["name"][0].upper()
-    letter_result, letter_hint = compare_ordered(guessed_letter, target_letter)
-    # The page shows "later" and "earlier" as → and ←, which is easier to
-    # understand for the alphabet than ↑ and ↓.
-    letter_hint = {"higher": "later", "lower": "earlier"}.get(letter_hint)
 
     guessed_edits = bucket_index(guessed["edit_count"], EDIT_COUNT_BUCKETS)
     target_edits = bucket_index(target["edit_count"], EDIT_COUNT_BUCKETS)
@@ -191,7 +197,8 @@ def compare(guessed, target):
 
     return [
         make_facet(
-            "First letter", guessed_letter, letter_result, letter_hint,
+            "First letter", guessed_letter,
+            *compare_sequence(guessed_letter, target_letter),
             description=(
                 "The first letter of the username. → means the answer is later "
                 "in the alphabet, and ← means it is earlier."
@@ -199,11 +206,11 @@ def compare(guessed, target):
         ),
         make_facet(
             "Registered", guessed["registration_year"] or "Unknown",
-            *compare_ordered(guessed["registration_year"], target["registration_year"]),
+            *compare_sequence(guessed["registration_year"], target["registration_year"]),
         ),
         make_facet(
             "Became admin", guessed["admin_year"] or "Unknown",
-            *compare_ordered(guessed["admin_year"], target["admin_year"]),
+            *compare_sequence(guessed["admin_year"], target["admin_year"]),
             description=(
                 "The year of the user's first promotion to admin. For some "
                 "admins this is unknown, for example if they were renamed."
