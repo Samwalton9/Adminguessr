@@ -13,11 +13,13 @@ const MAX_MENU_ITEMS = 100;
 // The squares that show each facet result in the share text.
 const SHARE_SQUARES = { match: '🟩', partial: '🟨', miss: '🟥' };
 
-// Read the saved progress for the date `gameDate`. Returns null if there is none.
-function loadProgress( gameDate ) {
+// Read the saved progress for the game with this date and game ID.
+// Returns null if there is none. The game ID changes if the target of
+// the day is replaced. Then the saved guesses are for the old target.
+function loadProgress( gameDate, gameId ) {
 	try {
 		const progress = JSON.parse( localStorage.getItem( STORAGE_KEY ) );
-		if ( progress && progress.date === gameDate ) {
+		if ( progress && progress.date === gameDate && progress.gameId === gameId ) {
 			return progress;
 		}
 	} catch ( error ) {
@@ -56,6 +58,7 @@ createApp( {
 		return {
 			adminNames: [],
 			gameDate: null,
+			gameId: null,
 			maxGuesses: 0,
 			updated: null,
 			// One entry for each guess, as returned by /api/guess.
@@ -130,6 +133,7 @@ createApp( {
 			const adminList = await fetchJson( 'api/admins' );
 			this.adminNames = adminList.admins;
 			this.gameDate = adminList.date;
+			this.gameId = adminList.game_id;
 			this.maxGuesses = adminList.max_guesses;
 			this.updated = new Date( adminList.updated ).toUTCString();
 		} catch ( error ) {
@@ -137,7 +141,7 @@ createApp( {
 			return;
 		}
 
-		const progress = loadProgress( this.gameDate );
+		const progress = loadProgress( this.gameDate, this.gameId );
 		if ( progress ) {
 			this.guesses = progress.guesses;
 			this.status = progress.status;
@@ -173,6 +177,7 @@ createApp( {
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify( {
 						date: this.gameDate,
+						game_id: this.gameId,
 						name: this.selectedName,
 						earlier_guesses: this.guesses.map( ( guess ) => guess.name )
 					} )
@@ -183,7 +188,12 @@ createApp( {
 					this.status = 'won';
 				} else if ( this.guesses.length >= this.maxGuesses ) {
 					this.status = 'lost';
-					this.answer = await fetchJson( 'api/answer?date=' + this.gameDate );
+					const answerParams = new URLSearchParams( { date: this.gameDate } );
+					// Targets from before game IDs were added do not have one.
+					if ( this.gameId !== null ) {
+						answerParams.set( 'game_id', this.gameId );
+					}
+					this.answer = await fetchJson( 'api/answer?' + answerParams );
 				}
 			} catch ( error ) {
 				this.errorMessage = error.message;
@@ -195,6 +205,7 @@ createApp( {
 			this.menuItems = [];
 			saveProgress( {
 				date: this.gameDate,
+				gameId: this.gameId,
 				guesses: this.guesses,
 				status: this.status,
 				answer: this.answer

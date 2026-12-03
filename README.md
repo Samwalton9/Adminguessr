@@ -87,6 +87,19 @@ The daily job uses the new image the next time it runs. To see the logs,
 use `toolforge webservice buildservice logs -f` or
 `toolforge jobs logs refresh-data`.
 
+### Replace today's admin
+
+If there is a problem with today's admin, `reset_today.py` picks a
+different one. Players who already guessed today start again when they
+reload the page. The script does not show the new admin.
+
+```
+toolforge jobs run reset-today --image tool-adminguessr/tool-adminguessr:latest \
+    --command reset-today --mount=all --wait
+```
+
+Locally, run `python reset_today.py`.
+
 ## License
 
 The code of Adminguessr is under the MIT License (see `LICENSE`).

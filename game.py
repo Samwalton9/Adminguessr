@@ -47,6 +47,14 @@ def load_admin_data():
         return json.load(file)
 
 
+def load_targets():
+    """Return the contents of targets.json: a dictionary of date to target."""
+    if not TARGETS_FILE.exists():
+        return {}
+    with open(TARGETS_FILE) as file:
+        return json.load(file)
+
+
 def get_target(today, admins):
     """Return the target admin for the date `today`.
 
@@ -54,14 +62,25 @@ def get_target(today, admins):
     targets.json. We save a copy of the admin's information, so the
     answer does not change if the data is refreshed during the day.
     """
-    targets = {}
-    if TARGETS_FILE.exists():
-        with open(TARGETS_FILE) as file:
-            targets = json.load(file)
-
+    targets = load_targets()
     if today.isoformat() in targets:
         return targets[today.isoformat()]
 
+    # Use the date as the random seed. Then two requests that arrive at
+    # the same time pick the same admin and the same game ID.
+    target = choose_target(today, admins, targets, random.Random(today.isoformat()))
+    save_target(today, target, targets)
+    return target
+
+
+def choose_target(today, admins, targets, random_generator):
+    """Choose an admin who was not a target in the last NO_REPEAT_DAYS days.
+
+    Returns a copy of the admin's information with a new "game_id". The
+    page saves the game ID with the player's guesses. If we replace the
+    target of a day (see reset_today.py), the game ID changes, and the
+    page knows that the saved guesses are for a different target.
+    """
     recent_target_names = {
         target["name"]
         for target_date, target in targets.items()
@@ -71,11 +90,15 @@ def get_target(today, admins):
     if not candidates:
         candidates = admins
 
-    # Use the date as the random seed. Then two requests that arrive at
-    # the same time pick the same admin.
     candidates.sort(key=lambda admin: admin["name"])
-    target = random.Random(today.isoformat()).choice(candidates)
+    target = random_generator.choice(candidates)
+    # The game ID is random. It must not come from the admin's name,
+    # because then players could find the answer from it.
+    return {**target, "game_id": f"{random_generator.getrandbits(64):016x}"}
 
+
+def save_target(today, target, targets):
+    """Save `target` as the target for the date `today` in targets.json."""
     # Only keep recent targets, so the file does not grow forever.
     targets = {
         target_date: old_target
@@ -88,7 +111,6 @@ def get_target(today, admins):
     with open(temporary_file, "w") as file:
         json.dump(targets, file, indent=1)
     os.replace(temporary_file, TARGETS_FILE)
-    return target
 
 
 def bucket_index(value, buckets):

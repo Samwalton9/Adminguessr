@@ -14,6 +14,7 @@ app = Flask(__name__)
 
 NO_DATA_ERROR = "There is no admin data yet. Run refresh_data.py first."
 NEW_DAY_ERROR = "A new day has started. Reload the page to play today's game."
+GAME_CHANGED_ERROR = "Today's game has changed. Reload the page to start again."
 
 
 @app.route("/")
@@ -23,12 +24,16 @@ def index():
 
 @app.route("/api/admins")
 def admin_list():
-    """Return the names that players can guess, and the date of the game."""
+    """Return the names that players can guess, and the date and ID of the game."""
     admin_data = game.load_admin_data()
     if admin_data is None:
         return jsonify(error=NO_DATA_ERROR), 503
+    today = game.utc_today()
+    target = game.get_target(today, admin_data["admins"])
     return jsonify(
-        date=game.utc_today().isoformat(),
+        date=today.isoformat(),
+        # Targets from before game IDs were added do not have one.
+        game_id=target.get("game_id"),
         max_guesses=game.MAX_GUESSES,
         updated=admin_data["updated"],
         admins=sorted(admin["name"] for admin in admin_data["admins"]),
@@ -69,6 +74,9 @@ def guess():
     ]
 
     target = game.get_target(today, admin_data["admins"])
+    if request_json.get("game_id") != target.get("game_id"):
+        return jsonify(error=GAME_CHANGED_ERROR), 409
+
     return jsonify(
         name=guessed["name"],
         correct=guessed["name"] == target["name"],
@@ -91,6 +99,9 @@ def answer():
         return jsonify(error=NO_DATA_ERROR), 503
 
     target = game.get_target(today, admin_data["admins"])
+    if request.args.get("game_id") != target.get("game_id"):
+        return jsonify(error=GAME_CHANGED_ERROR), 409
+
     return jsonify(name=target["name"], facets=game.compare(target, target))
 
 
