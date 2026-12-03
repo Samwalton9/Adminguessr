@@ -27,6 +27,14 @@ footer {
 	font-size: 0.875em;
 }
 
+a {
+	color: var(--color-progressive);
+}
+
+a:visited {
+	color: var(--color-visited);
+}
+
 .guess-form {
 	display: flex;
 	justify-content: center;
