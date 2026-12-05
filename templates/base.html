@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- Tell the browser that the page supports light and dark mode. -->
+	<meta name="color-scheme" content="light dark">
+	<title>{% block title %}Adminguessr{% endblock %}</title>
+	<!--
+		The Codex design tokens (colours). The dark mode file changes
+		them, but only if the player's device uses dark mode.
+	-->
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-root.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-mode-dark.css') }}" media="(prefers-color-scheme: dark)">
+	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex/codex.style.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+	<header>
+		<h1>Adminguessr</h1>
+		{# Links to the two games. The link to the current game is not a link. #}
+		<nav class="game-nav" aria-label="Games">
+			{% for endpoint, label in [('index', 'Classic'), ('userpage_index', 'User page')] %}
+				{% if request.endpoint == endpoint %}
+					<strong aria-current="page">{{ label }}</strong>
+				{% else %}
+					<a href="{{ url_for(endpoint) }}">{{ label }}</a>
+				{% endif %}
+			{% endfor %}
+		</nav>
+		{% block instructions %}{% endblock %}
+	</header>
+
+	<main id="app">
+		<p>Loading…</p>
+	</main>
+
+	<footer>
+		Vibecoded by <a href="https://en.wikipedia.org/wiki/User:Samwalton9">Samwalton9</a>
+		· <a href="https://github.com/Samwalton9/Adminguessr">Source code on GitHub</a>
+	</footer>
+
+	{% block game_template %}{% endblock %}
+
+	<script src="{{ url_for('static', filename='vendor/vue/vue.global.prod.js') }}"></script>
+	<script src="{{ url_for('static', filename='vendor/codex/codex.umd.js') }}"></script>
+	<script src="{{ url_for('static', filename='common.js') }}"></script>
+	{% block script %}{% endblock %}
+</body>
+</html>

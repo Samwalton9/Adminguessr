@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Adminguessr: User page{% endblock %}
+
+{% block instructions %}
+		<p>
+			Guess today's English Wikipedia administrator from their user page,
+			in {{ max_guesses }} tries. The username is hidden (█████) where it
+			appears on the page, and the links do not work.
+		</p>
+		<p>
+			Selected administrators have made 5 or more administrator actions
+			in the last 30 days.
+		</p>
+		{# TEMPORARY: testing tools, only in debug mode. Remove later. #}
+		{% if debug_target_name %}
+		<div class="debug-tools">
+			Testing: today's admin is
+			<a href="https://en.wikipedia.org/wiki/User:{{ debug_target_name | replace(' ', '_') | urlencode }}">{{ debug_target_name }}</a>
+			<button type="button" onclick="fetch('api/userpage/debug-next-target', { method: 'POST' }).then(() => location.reload())">
+				Pick another admin
+			</button>
+		</div>
+		{% endif %}
+{% endblock %}
+
+{% block game_template %}
+	{#
+		This is the Vue template for the game. The "raw" tags stop Flask from
+		reading the double curly brackets, because Vue uses them too.
+	#}
+	{% raw %}
+	<template id="game-template">
+		<cdx-message v-if="errorMessage" type="error">{{ errorMessage }}</cdx-message>
+
+		<!--
+			The autocomplete and data-*-ignore attributes stop password
+			managers from treating the guess box as a login field.
+		-->
+		<form v-if="status === 'playing'" class="guess-form" @submit.prevent="submitGuess">
+			<cdx-lookup
+				v-model:selected="selectedName"
+				v-model:input-value="inputValue"
+				:menu-items="menuItems"
+				:menu-config="{ visibleItemLimit: 8 }"
+				:disabled="adminNames.length === 0"
+				name="guess"
+				placeholder="Type your guess"
+				aria-label="Your guess"
+				autocomplete="off"
+				data-lpignore="true"
+				data-1p-ignore
+				@input="onInput"
+			>
+				<template #no-results>No matching admins.</template>
+			</cdx-lookup>
+			<cdx-button action="progressive" weight="primary" :disabled="!selectedName">
+				Guess
+			</cdx-button>
+		</form>
+		<p v-if="status === 'playing' && adminNames.length > 0" class="guesses-left">
+			Guesses left: {{ maxGuesses - guesses.length }}
+		</p>
+
+		<!-- After the last wrong guess, the player chooses from a few names. -->
+		<div v-if="status === 'last-chance'" class="last-chance">
+			<p>
+				<strong>Out of guesses! One last chance:</strong>
+				today's admin is one of these.
+			</p>
+			<div class="last-chance-options">
+				<cdx-button
+					v-for="name in lastChanceOptions"
+					:key="name"
+					:disabled="isSendingLastChance"
+					@click="chooseLastChance(name)"
+				>
+					{{ name }}
+				</cdx-button>
+			</div>
+		</div>
+
+		<cdx-message v-if="status === 'won' && guesses.length > maxGuesses" type="success">
+			You got it with your last chance! Today's admin is <strong>{{ answerName }}</strong>.
+			<a :href="userPageUrl">See their user page on Wikipedia</a>.
+		</cdx-message>
+		<cdx-message v-else-if="status === 'won'" type="success">
+			You got it in {{ guesses.length }}! Today's admin is <strong>{{ answerName }}</strong>.
+			<a :href="userPageUrl">See their user page on Wikipedia</a>.
+		</cdx-message>
+		<cdx-message v-if="status === 'lost' && answerName" type="warning">
+			Not this time. Today's admin is <strong>{{ answerName }}</strong>.
+			<a :href="userPageUrl">See their user page on Wikipedia</a>.
+		</cdx-message>
+
+		<!-- The result in a text that the player can copy and share. -->
+		<div v-if="status === 'won' || status === 'lost'" class="share">
+			<pre class="share-text">{{ shareText }}</pre>
+			<cdx-button @click="copyShareText">
+				{{ shareTextCopied ? 'Copied!' : 'Copy result' }}
+			</cdx-button>
+		</div>
+
+		<p v-if="guesses.length > 0" class="guess-list">
+			Your guesses:
+			<template v-for="(guess, index) in guesses" :key="guess.name">
+				<template v-if="index > 0"> · </template>
+				<span :class="guess.correct ? 'facet--match' : 'facet--miss'">
+					{{ guess.name }}
+					<span class="visually-hidden">({{ guess.correct ? 'right' : 'wrong' }})</span>
+				</span>
+			</template>
+		</p>
+
+		<!--
+			The user page. The sandbox attribute stops scripts, forms and
+			links in it. The server also hides the username and removes
+			the links.
+		-->
+		<iframe
+			v-if="pageUrl"
+			class="user-page"
+			:src="pageUrl"
+			sandbox
+			title="Today's admin's user page, with the username hidden"
+		></iframe>
+
+		<p v-if="updated" class="updated">Admin data last updated: {{ updated }}</p>
+	</template>
+	{% endraw %}
+{% endblock %}
+
+{% block script %}
+	<script src="{{ url_for('static', filename='userpage.js') }}"></script>
+{% endblock %}

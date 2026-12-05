@@ -1,14 +1,11 @@
-// The game page. It uses Vue and Codex, which index.html loads as the
-// global variables "Vue" and "codex".
+// The classic game. It uses Vue and Codex, which base.html loads as the
+// global variables "Vue" and "codex", and the functions in common.js.
 
 const { createApp } = Vue;
 const { CdxButton, CdxLookup, CdxMessage, CdxTooltip } = codex;
 
 // The key for this game's data in the browser's localStorage.
 const STORAGE_KEY = 'adminguessr-progress';
-
-// Show at most this many names in the dropdown.
-const MAX_MENU_ITEMS = 100;
 
 // The arrow and the text for each hint that the API can send.
 const HINTS = {
@@ -20,41 +17,6 @@ const HINTS = {
 
 // The squares that show each facet result in the share text.
 const SHARE_SQUARES = { match: '🟩', partial: '🟨', miss: '🟥' };
-
-// Read the saved progress for the game with this date and game ID.
-// Returns null if there is none. The game ID changes if the target of
-// the day is replaced. Then the saved guesses are for the old target.
-function loadProgress( gameDate, gameId ) {
-	try {
-		const progress = JSON.parse( localStorage.getItem( STORAGE_KEY ) );
-		if ( progress && progress.date === gameDate && progress.gameId === gameId ) {
-			return progress;
-		}
-	} catch ( error ) {
-		// Some browsers block localStorage. The game still works, but a
-		// page reload starts it again.
-	}
-	return null;
-}
-
-function saveProgress( progress ) {
-	try {
-		localStorage.setItem( STORAGE_KEY, JSON.stringify( progress ) );
-	} catch ( error ) {
-		// See loadProgress().
-	}
-}
-
-// Fetch a URL from this tool's API and return the decoded JSON.
-// If the API returns an error, throw it as an Error.
-async function fetchJson( url, options ) {
-	const response = await fetch( url, options );
-	const responseJson = await response.json();
-	if ( !response.ok ) {
-		throw new Error( responseJson.error || 'Something went wrong. Try again.' );
-	}
-	return responseJson;
-}
 
 createApp( {
 	template: '#game-template',
@@ -155,7 +117,7 @@ createApp( {
 			return;
 		}
 
-		const progress = loadProgress( this.gameDate, this.gameId );
+		const progress = loadProgress( STORAGE_KEY, this.gameDate, this.gameId );
 		if ( progress ) {
 			this.guesses = progress.guesses;
 			this.status = progress.status;
@@ -168,17 +130,8 @@ createApp( {
 	methods: {
 		// Update the dropdown when the player types.
 		onInput( value ) {
-			const searchText = value.trim().toLowerCase();
-			if ( searchText === '' ) {
-				this.menuItems = [];
-				return;
-			}
 			const guessedNames = this.guesses.map( ( guess ) => guess.name );
-			this.menuItems = this.adminNames
-				.filter( ( name ) => name.toLowerCase().includes( searchText ) )
-				.filter( ( name ) => !guessedNames.includes( name ) )
-				.slice( 0, MAX_MENU_ITEMS )
-				.map( ( name ) => ( { value: name, label: name } ) );
+			this.menuItems = findMenuItems( this.adminNames, value, guessedNames );
 		},
 
 		async submitGuess() {
@@ -260,7 +213,7 @@ createApp( {
 		},
 
 		saveCurrentProgress() {
-			saveProgress( {
+			saveProgress( STORAGE_KEY, {
 				date: this.gameDate,
 				gameId: this.gameId,
 				guesses: this.guesses,

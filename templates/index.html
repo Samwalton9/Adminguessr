@@ -1,23 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<!-- Tell the browser that the page supports light and dark mode. -->
-	<meta name="color-scheme" content="light dark">
-	<title>Adminguessr</title>
-	<!--
-		The Codex design tokens (colours). The dark mode file changes
-		them, but only if the player's device uses dark mode.
-	-->
-	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-root.css') }}">
-	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex-design-tokens/theme-wikimedia-ui-mode-dark.css') }}" media="(prefers-color-scheme: dark)">
-	<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codex/codex.style.css') }}">
-	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-	<header>
-		<h1>Adminguessr</h1>
+{% extends "base.html" %}
+
+{% block instructions %}
 		<p>
 			Guess today's English Wikipedia administrator in {{ max_guesses }} tries.
 			After each guess, each column shows how close you are:
@@ -31,17 +14,9 @@
 			Selected administrators have made 5 or more administrator actions
 			in the last 30 days.
 		</p>
-	</header>
+{% endblock %}
 
-	<main id="app">
-		<p>Loading…</p>
-	</main>
-
-	<footer>
-		Vibecoded by <a href="https://en.wikipedia.org/wiki/User:Samwalton9">Samwalton9</a>
-		· <a href="https://github.com/Samwalton9/Adminguessr">Source code on GitHub</a>
-	</footer>
-
+{% block game_template %}
 	{#
 		This is the Vue template for the game. The "raw" tags stop Flask from
 		reading the double curly brackets, because Vue uses them too.
@@ -169,9 +144,8 @@
 		<p v-if="updated" class="updated">Admin data last updated: {{ updated }}</p>
 	</template>
 	{% endraw %}
+{% endblock %}
 
-	<script src="{{ url_for('static', filename='vendor/vue/vue.global.prod.js') }}"></script>
-	<script src="{{ url_for('static', filename='vendor/codex/codex.umd.js') }}"></script>
+{% block script %}
 	<script src="{{ url_for('static', filename='app.js') }}"></script>
-</body>
-</html>
+{% endblock %}

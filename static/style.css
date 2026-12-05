@@ -35,6 +35,41 @@ a:visited {
 	color: var(--color-visited);
 }
 
+/*
+ * The links to the two games, under the title. They look like Codex tabs:
+ * the current game is blue and underlined.
+ */
+.game-nav {
+	display: flex;
+	margin-top: 8px;
+	border-bottom: 1px solid var(--border-color-subtle);
+}
+
+.game-nav a,
+.game-nav strong {
+	/* The negative margin puts the underline on top of the nav border. */
+	margin-bottom: -1px;
+	padding: 8px 16px;
+	border-bottom: 2px solid transparent;
+	font-weight: bold;
+	text-decoration: none;
+}
+
+.game-nav a,
+.game-nav a:visited {
+	color: var(--color-base);
+}
+
+.game-nav a:hover {
+	color: var(--color-progressive--hover);
+	border-bottom-color: var(--border-color-interactive);
+}
+
+.game-nav strong {
+	color: var(--color-progressive);
+	border-bottom-color: var(--border-color-progressive);
+}
+
 .guess-form {
 	display: flex;
 	justify-content: center;
@@ -150,6 +185,29 @@ a:visited {
 	margin-bottom: 4px;
 }
 
+/* The names that the player guessed in the user page game. */
+.guess-list {
+	text-align: center;
+}
+
+.guess-list .facet--match,
+.guess-list .facet--miss {
+	padding: 0 4px;
+}
+
+/*
+ * The user page in the user page game. It always has a light background,
+ * because many user pages have colours that only work on white.
+ */
+.user-page {
+	display: block;
+	width: 100%;
+	height: 70vh;
+	margin-top: 16px;
+	border: 1px solid var(--border-color-base);
+	background-color: #fff;
+}
+
 /* Words in the instructions that name a colour. */
 header .facet--match,
 header .facet--partial,
@@ -166,4 +224,13 @@ header .facet--miss {
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
+}
+
+/* TEMPORARY: the testing tools in the user page game. Remove later. */
+.debug-tools {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px;
+	border: 2px dashed var(--border-color-warning);
 }

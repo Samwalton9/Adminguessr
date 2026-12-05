@@ -1,8 +1,13 @@
 # Adminguessr
 
-A daily guessing game: find today's English Wikipedia administrator in ten
-guesses. After each guess, the game shows how the guessed admin compares to
-the answer (edit count, user groups, registration year and more).
+A daily guessing game: find today's English Wikipedia administrator. There
+are two games, each with its own admin every day:
+
+- **Classic** (`/`): ten guesses. After each guess, the game shows how the
+  guessed admin compares to the answer (edit count, user groups,
+  registration year and more).
+- **User page** (`/userpage`): five guesses. The game shows the admin's user
+  page, with their username hidden.
 
 The code was generated with Claude Opus 5.5.
 
@@ -10,11 +15,17 @@ The code was generated with Claude Opus 5.5.
 
 - `refresh_data.py` uses the MediaWiki API to download information about
   admins with 5 or more admin actions (deletions, blocks, protections and
-  user rights changes) in the past 30 days. It saves this in
+  user rights changes) in the past 30 days. It also checks which of them
+  have a user page that is not a redirect. It saves this in
   `data/admins.json`. Run it once a day.
 - `app.py` is the Flask web app. `game.py` contains the game rules.
 - The first request of each UTC day picks the target admin and saves it in
-  `data/targets.json`. An admin is not picked again within 30 days.
+  `data/targets.json` (classic) or `data/userpage_targets.json` (user page).
+  An admin is not picked again in the same game within 30 days.
+- `userpage.py` downloads the target's user page from the MediaWiki REST
+  API, once for each game. It hides the username, removes the links and
+  saves the result in `data/userpage-<game ID>.html`. The page shows it in
+  a sandboxed `<iframe>`, so scripts and forms in it do not work.
 - The page uses [Codex](https://doc.wikimedia.org/codex/) and Vue. Copies of
   them are in `static/vendor/`, because Toolforge tools must not load files
   from other websites. The versions are the same as MediaWiki core uses
@@ -26,6 +37,10 @@ The code was generated with Claude Opus 5.5.
 The server stores nothing about players. Each player's guesses for the
 current day are stored in their own browser (localStorage), and are
 replaced when the next day starts.
+
+In the user page game, the player's browser loads the user page's styles
+and images from Wikipedia and Wikimedia Commons, like any page that shows
+Wikipedia content. All other files come from this tool.
 
 ## Run it locally
 
@@ -98,7 +113,10 @@ toolforge jobs run reset-today --image tool-adminguessr/tool-adminguessr:latest 
     --command reset-today --mount=all --wait
 ```
 
-Locally, run `python reset_today.py`.
+For the user page game, use `--command reset-today-userpage`.
+
+Locally, run `python reset_today.py`, or `python reset_today.py userpage`
+for the user page game.
 
 ## License
 

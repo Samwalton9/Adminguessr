@@ -12,8 +12,12 @@ from pathlib import Path
 DATA_DIR = Path(os.environ.get("TOOL_DATA_DIR", Path(__file__).parent)) / "data"
 ADMINS_FILE = DATA_DIR / "admins.json"
 TARGETS_FILE = DATA_DIR / "targets.json"
+# The user page game picks its own target each day.
+USERPAGE_TARGETS_FILE = DATA_DIR / "userpage_targets.json"
 
 MAX_GUESSES = 10
+# The user page game gives fewer guesses, because the page is a big clue.
+USERPAGE_MAX_GUESSES = 5
 
 # After the last wrong guess, the player can choose the target from
 # this many admins.
@@ -51,29 +55,43 @@ def load_admin_data():
         return json.load(file)
 
 
-def load_targets():
-    """Return the contents of targets.json: a dictionary of date to target."""
-    if not TARGETS_FILE.exists():
+def load_targets(targets_file=TARGETS_FILE):
+    """Return the contents of a targets file: a dictionary of date to target."""
+    if not targets_file.exists():
         return {}
-    with open(TARGETS_FILE) as file:
+    with open(targets_file) as file:
         return json.load(file)
 
 
-def get_target(today, admins):
+def admins_with_user_pages(admins):
+    """Return the admins who can be in the user page game.
+
+    Admins without a user page, or with a user page that is only a
+    redirect, cannot be in it. Data from before refresh_data.py checked
+    the user pages does not have "has_user_page", so then we use all
+    admins.
+    """
+    return [admin for admin in admins if admin.get("has_user_page", True)]
+
+
+def get_target(today, admins, targets_file=TARGETS_FILE):
     """Return the target admin for the date `today`.
 
     The first request of each day picks the target and saves it in
-    targets.json. We save a copy of the admin's information, so the
+    `targets_file`. We save a copy of the admin's information, so the
     answer does not change if the data is refreshed during the day.
+    Each game uses a different targets file.
     """
-    targets = load_targets()
+    targets = load_targets(targets_file)
     if today.isoformat() in targets:
         return targets[today.isoformat()]
 
     # Use the date as the random seed. Then two requests that arrive at
-    # the same time pick the same admin and the same game ID.
-    target = choose_target(today, admins, targets, random.Random(today.isoformat()))
-    save_target(today, target, targets)
+    # the same time pick the same admin and the same game ID. The seed
+    # also has the file name, so each game makes a different choice.
+    random_generator = random.Random(f"{targets_file.name} {today.isoformat()}")
+    target = choose_target(today, admins, targets, random_generator)
+    save_target(today, target, targets, targets_file)
     return target
 
 
@@ -101,8 +119,8 @@ def choose_target(today, admins, targets, random_generator):
     return {**target, "game_id": f"{random_generator.getrandbits(64):016x}"}
 
 
-def save_target(today, target, targets):
-    """Save `target` as the target for the date `today` in targets.json."""
+def save_target(today, target, targets, targets_file=TARGETS_FILE):
+    """Save `target` as the target for the date `today` in `targets_file`."""
     # Only keep recent targets, so the file does not grow forever.
     targets = {
         target_date: old_target
@@ -111,10 +129,10 @@ def save_target(today, target, targets):
     }
     targets[today.isoformat()] = target
     DATA_DIR.mkdir(exist_ok=True)
-    temporary_file = TARGETS_FILE.with_suffix(".tmp")
+    temporary_file = targets_file.with_suffix(".tmp")
     with open(temporary_file, "w") as file:
         json.dump(targets, file, indent=1)
-    os.replace(temporary_file, TARGETS_FILE)
+    os.replace(temporary_file, targets_file)
 
 
 def choose_last_chance_options(target, admins, guessed_names, random_generator):

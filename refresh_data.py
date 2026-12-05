@@ -47,6 +47,9 @@ ADMIN_ACTION_DAYS = 30
 # Groups that we do not show, because all admins have them.
 IGNORED_GROUPS = {"*", "user", "autoconfirmed", "extendedconfirmed", "sysop"}
 
+# The API accepts at most this many page titles in one request.
+MAX_TITLES_PER_REQUEST = 50
+
 # Wait this many seconds between API requests, so we do not send too many.
 SECONDS_BETWEEN_REQUESTS = 0.5
 
@@ -166,6 +169,25 @@ def fetch_admin_year(username):
     return None
 
 
+def fetch_names_with_user_pages(usernames):
+    """Return the set of usernames that have a user page which is not a redirect.
+
+    The user page game can only use these admins.
+    """
+    names_with_pages = set()
+    for start in range(0, len(usernames), MAX_TITLES_PER_REQUEST):
+        batch = usernames[start:start + MAX_TITLES_PER_REQUEST]
+        response_json = api_get(ENWIKI_API, {
+            "action": "query",
+            "prop": "info",
+            "titles": "|".join(f"User:{username}" for username in batch),
+        })
+        for page in response_json["query"]["pages"]:
+            if not page.get("missing") and not page.get("redirect"):
+                names_with_pages.add(page["title"].removeprefix("User:"))
+    return names_with_pages
+
+
 def fetch_group_names(group_ids):
     """Return a dictionary of group ID to its display name, e.g. "checkuser" -> "CheckUsers"."""
     response_json = api_get(ENWIKI_API, {
@@ -203,6 +225,9 @@ def main():
         all_group_ids.update(admin["groups"])
     group_names = fetch_group_names(sorted(all_group_ids - IGNORED_GROUPS))
 
+    print("Checking the user pages...")
+    names_with_user_pages = fetch_names_with_user_pages([admin["name"] for admin in active_admins])
+
     admin_rows = []
     for number, admin in enumerate(active_admins, start=1):
         if number % 100 == 0:
@@ -219,6 +244,7 @@ def main():
             "admin_year": fetch_admin_year(admin["name"]),
             "admin_actions": action_counts[admin["name"]].total(),
             "top_action": ADMIN_LOG_TYPES[top_log_type],
+            "has_user_page": admin["name"] in names_with_user_pages,
             "groups": sorted(
                 group_names[group_id]
                 for group_id in admin["groups"]
