@@ -86,21 +86,14 @@ createApp( {
 			return lines.join( '\n' );
 		},
 
-		// The facets for the summary table. If any guess matched a facet,
-		// show that guess's value. If not, show "?".
-		knownFacets() {
+		// The facets for the summary row: what the player knows from all
+		// guesses so far. The API sends them with each guess. Guesses that
+		// were saved before the game had this feature do not have them.
+		summaryFacets() {
 			if ( this.guesses.length === 0 ) {
 				return [];
 			}
-			return this.guesses[ 0 ].facets.map( ( facet, index ) => {
-				const matchingGuess = this.guesses.find(
-					( guess ) => guess.facets[ index ].result === 'match'
-				);
-				if ( matchingGuess ) {
-					return matchingGuess.facets[ index ];
-				}
-				return { label: facet.label, description: facet.description, value: '?', result: 'unknown' };
-			} );
+			return this.guesses[ this.guesses.length - 1 ].summary || [];
 		}
 	},
 

@@ -301,3 +301,116 @@ def count_possible_admins(guessed_admins, target, admins):
         if admin_clues == target_clues:
             possible_count += 1
     return possible_count
+
+
+def describe_sequence_range(lower, upper, to_text):
+    """Return a text for a range of letters or years, e.g. "2012–2016".
+
+    `lower` and `upper` are the first and last possible positions, or
+    None if there is no limit on that side. `to_text` changes a position
+    into the text to show.
+    """
+    if lower is None:
+        return f"{to_text(upper)} or earlier"
+    if upper is None:
+        return f"{to_text(lower)} or later"
+    if lower == upper:
+        return to_text(lower)
+    return f"{to_text(lower)}–{to_text(upper)}"
+
+
+def describe_letter_range(lower, upper):
+    # The positions of letters are their character codes.
+    return describe_sequence_range(lower, upper, chr)
+
+
+def describe_year_range(lower, upper):
+    return describe_sequence_range(lower, upper, str)
+
+
+def describe_edit_count_range(lower, upper):
+    """Return a text for a range of edit count buckets, e.g. "25,000–99,999".
+
+    `lower` and `upper` are bucket positions, or None if there is no
+    limit on that side.
+    """
+    last_bucket = len(EDIT_COUNT_BUCKETS) - 1
+    lower = 0 if lower is None else lower
+    upper = last_bucket if upper is None else upper
+    lowest_count = EDIT_COUNT_BUCKETS[lower][0]
+    if upper == last_bucket:
+        return f"{lowest_count:,}+"
+    # The range ends just before the next bucket starts.
+    next_bucket_start = EDIT_COUNT_BUCKETS[upper + 1][0]
+    if lower == 0:
+        return f"Under {next_bucket_start:,}"
+    return f"{lowest_count:,}–{next_bucket_start - 1:,}"
+
+
+def edit_count_position(label):
+    """Return the bucket position of an edit count label, e.g. "Under 25,000" -> 0."""
+    return [bucket_label for _lower_bound, bucket_label in EDIT_COUNT_BUCKETS].index(label)
+
+
+# The facets that have arrows. For each one: a function that changes a
+# facet value into a position that we can count with, and a function
+# that describes a range of positions.
+RANGE_FACETS = {
+    "First letter": (ord, describe_letter_range),
+    "Registered": (int, describe_year_range),
+    "Became admin": (int, describe_year_range),
+    "Edit count": (edit_count_position, describe_edit_count_range),
+}
+
+
+def describe_known_range(facet_clues):
+    """Return the range that the arrows of all guesses show for one facet.
+
+    For example, if one guess says "2011 →" and another says "2017 ←",
+    the answer is in "2012–2016". Returns None if the facet has no
+    arrows, or if no guess has an arrow yet.
+    """
+    label = facet_clues[0]["label"]
+    if label not in RANGE_FACETS:
+        return None
+    to_position, describe_range = RANGE_FACETS[label]
+
+    # The first and last positions that the answer can be in.
+    lower = None
+    upper = None
+    for clue in facet_clues:
+        if clue["hint"] in ("higher", "later"):
+            position = to_position(clue["value"]) + 1
+            lower = position if lower is None else max(lower, position)
+        elif clue["hint"] in ("lower", "earlier"):
+            position = to_position(clue["value"]) - 1
+            upper = position if upper is None else min(upper, position)
+
+    if lower is None and upper is None:
+        return None
+    return describe_range(lower, upper)
+
+
+def summarize(guessed_admins, target):
+    """Return what the player knows about each facet from all their guesses.
+
+    If a guess matched a facet, the summary has that guess's value. If
+    not, facets with arrows show the range that the answer is in, and
+    the other facets show "?". This only uses the clues that the player
+    already has, so it does not tell them anything new.
+    """
+    all_clues = [compare(guessed, target) for guessed in guessed_admins]
+    summary = []
+    # zip(*all_clues) gives the clues of all guesses for one facet at a time.
+    for facet_clues in zip(*all_clues):
+        matching_clue = next((clue for clue in facet_clues if clue["result"] == "match"), None)
+        if matching_clue:
+            summary.append(matching_clue)
+            continue
+        summary.append(make_facet(
+            facet_clues[0]["label"],
+            describe_known_range(facet_clues) or "?",
+            "unknown",
+            description=facet_clues[0]["description"],
+        ))
+    return summary

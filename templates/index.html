@@ -93,29 +93,6 @@
 			</cdx-button>
 		</div>
 
-		<!-- What the player knows so far: the facets that a guess matched. -->
-		<div v-if="(status === 'playing' || status === 'last-chance') && knownFacets.length > 0" class="guess-table-wrapper">
-			<table class="guess-table summary-table">
-				<caption>Summary</caption>
-				<thead>
-					<tr>
-						<th v-for="facet in knownFacets" scope="col">
-							<span v-if="facet.description" v-tooltip="facet.description" tabindex="0" class="has-tooltip">{{ facet.label }}</span>
-							<template v-else>{{ facet.label }}</template>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					<tr>
-						<td v-for="facet in knownFacets" :class="'facet--' + facet.result">
-							{{ formatValue(facet.value) }}
-							<span class="visually-hidden">({{ resultText(facet) }})</span>
-						</td>
-					</tr>
-				</tbody>
-			</table>
-		</div>
-
 		<div v-if="tableRows.length > 0" class="guess-table-wrapper">
 			<table class="guess-table">
 				<thead>
@@ -128,6 +105,22 @@
 						</th>
 					</tr>
 				</thead>
+				<!--
+					What the player knows so far, from all guesses. An empty row
+					makes a gap between it and the guesses.
+				-->
+				<tbody v-if="(status === 'playing' || status === 'last-chance') && summaryFacets.length > 0">
+					<tr>
+						<th scope="row">Summary</th>
+						<td v-for="facet in summaryFacets" :class="'facet--' + facet.result">
+							{{ formatValue(facet.value) }}
+							<span class="visually-hidden">({{ resultText(facet) }})</span>
+						</td>
+					</tr>
+					<tr class="summary-gap" aria-hidden="true">
+						<td :colspan="summaryFacets.length + 1"></td>
+					</tr>
+				</tbody>
 				<tbody>
 					<tr v-for="row in tableRows" :class="{ 'answer-row': row.isAnswer }">
 						<th scope="row">{{ row.name }}</th>

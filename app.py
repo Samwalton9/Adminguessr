@@ -122,6 +122,7 @@ def guess():
         possible_admins=game.count_possible_admins(
             earlier_admins + [guessed], target, admin_data["admins"]
         ),
+        summary=game.summarize(earlier_admins + [guessed], target),
     )
 
 

@@ -173,16 +173,20 @@ a:visited {
 	color: var(--color-error);
 }
 
-/* In the summary table, for facets that no guess has matched yet. */
+/* In the summary row, for facets that no guess has matched yet. */
 .facet--unknown {
 	background-color: var(--background-color-neutral-subtle);
 	color: var(--color-subtle);
 }
 
-.summary-table caption {
-	font-weight: bold;
-	text-align: left;
-	margin-bottom: 4px;
+/*
+ * The summary row is the first row of the guess table. An empty row
+ * without borders makes a gap between it and the guesses.
+ */
+.guess-table .summary-gap td {
+	height: 16px;
+	padding: 0;
+	border: none;
 }
 
 /* The names that the player guessed in the user page game. */
