@@ -35,12 +35,6 @@ EDIT_COUNT_BUCKETS = [
     (200_000, "200,000–499,999"),
     (500_000, "500,000+"),
 ]
-ADMIN_ACTION_BUCKETS = [
-    (0, "Under 25"),
-    (25, "25–99"),
-    (100, "100–499"),
-    (500, "500+"),
-]
 
 
 def utc_today():
@@ -226,9 +220,6 @@ def compare(guessed, target):
     guessed_edits = bucket_index(guessed["edit_count"], EDIT_COUNT_BUCKETS)
     target_edits = bucket_index(target["edit_count"], EDIT_COUNT_BUCKETS)
 
-    guessed_actions = bucket_index(guessed["admin_actions"], ADMIN_ACTION_BUCKETS)
-    target_actions = bucket_index(target["admin_actions"], ADMIN_ACTION_BUCKETS)
-
     # Data from before this facet was added does not have "top_action".
     # This can happen for one day, until refresh_data.py runs.
     guessed_top_action = guessed.get("top_action", "Unknown")
@@ -259,11 +250,6 @@ def compare(guessed, target):
             "Edit count", EDIT_COUNT_BUCKETS[guessed_edits][1],
             *compare_ordered(guessed_edits, target_edits),
             description=describe_buckets(EDIT_COUNT_BUCKETS),
-        ),
-        make_facet(
-            "Admin actions (30 days)", ADMIN_ACTION_BUCKETS[guessed_actions][1],
-            *compare_ordered(guessed_actions, target_actions),
-            description=describe_buckets(ADMIN_ACTION_BUCKETS),
         ),
         make_facet(
             "User groups", guessed["groups"],
