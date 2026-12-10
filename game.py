@@ -225,6 +225,11 @@ def compare(guessed, target):
     guessed_top_action = guessed.get("top_action", "Unknown")
     target_top_action = target.get("top_action", "Unknown")
 
+    # The same for "top_project_page". It is None for users who have no
+    # project edits.
+    guessed_project_page = guessed.get("top_project_page", "Unknown") or "None"
+    target_project_page = target.get("top_project_page", "Unknown") or "None"
+
     return [
         make_facet(
             "First letter", guessed_letter,
@@ -261,6 +266,15 @@ def compare(guessed, target):
             description=(
                 "The type of admin action that the user made most often "
                 "in the last 30 days."
+            ),
+        ),
+        make_facet(
+            "Most edited project page", guessed_project_page,
+            "match" if guessed_project_page == target_project_page else "miss",
+            description=(
+                "The Wikipedia: page that the user edited most often in their "
+                "last 1,000 edits. Subpages count as their main page. \"None\" "
+                "means that none of these edits were to Wikipedia: pages."
             ),
         ),
     ]

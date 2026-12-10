@@ -44,6 +44,12 @@ IGNORED_LOG_ACTIONS = {"delete/delete_redir", "delete/delete_redir2", "rights/au
 MIN_ADMIN_ACTIONS = 5
 ADMIN_ACTION_DAYS = 30
 
+# For the "most edited project page" facet, look at this many of the
+# user's most recent edits, in all namespaces.
+RECENT_EDITS = 1000
+# The number of the Wikipedia: namespace.
+PROJECT_NAMESPACE = 4
+
 # Groups that we do not show, because all admins have them.
 IGNORED_GROUPS = {"*", "user", "autoconfirmed", "extendedconfirmed", "sysop"}
 
@@ -169,6 +175,43 @@ def fetch_admin_year(username):
     return None
 
 
+def fetch_top_project_page(username):
+    """Return the project page that the user edited most often in their recent edits.
+
+    Project pages are pages in the Wikipedia: namespace. A subpage counts
+    as its main page, so "Wikipedia:Sockpuppet investigations/Example"
+    counts as "Sockpuppet investigations". Returns None if none of the
+    user's recent edits are to project pages.
+
+    We get all recent edits and keep the project edits here. If we ask
+    the API for project edits only, the query can time out for users
+    with very many edits but few project edits.
+    """
+    page_counts = Counter()
+    edit_count = 0
+    for query in api_query_all(ENWIKI_API, {
+        "list": "usercontribs",
+        "ucuser": username,
+        "uclimit": "max",
+        "ucprop": "title",
+    }):
+        for contribution in query["usercontribs"]:
+            if contribution["ns"] == PROJECT_NAMESPACE:
+                main_page = contribution["title"].removeprefix("Wikipedia:").split("/")[0]
+                page_counts[main_page] += 1
+            edit_count += 1
+            if edit_count == RECENT_EDITS:
+                break
+        if edit_count >= RECENT_EDITS:
+            break
+    if not page_counts:
+        return None
+    # The edits are newest first. If two pages have the same number of
+    # edits, most_common() gives the one that comes first, which is the
+    # one the user edited most recently.
+    return page_counts.most_common(1)[0][0]
+
+
 def fetch_names_with_user_pages(usernames):
     """Return the set of usernames that have a user page which is not a redirect.
 
@@ -244,6 +287,7 @@ def main():
             "admin_year": fetch_admin_year(admin["name"]),
             "admin_actions": action_counts[admin["name"]].total(),
             "top_action": ADMIN_LOG_TYPES[top_log_type],
+            "top_project_page": fetch_top_project_page(admin["name"]),
             "has_user_page": admin["name"] in names_with_user_pages,
             "groups": sorted(
                 group_names[group_id]
