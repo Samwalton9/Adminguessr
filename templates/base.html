@@ -6,6 +6,7 @@
 	<!-- Tell the browser that the page supports light and dark mode. -->
 	<meta name="color-scheme" content="light dark">
 	<title>{% block title %}Adminguessr{% endblock %}</title>
+	<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 	<!--
 		The Codex design tokens (colours). The dark mode file changes
 		them, but only if the player's device uses dark mode.
@@ -16,10 +17,38 @@
 	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-	<header>
-		<h1>Adminguessr</h1>
-		{# Links to the two games. The link to the current game is not a link. #}
-		<nav class="game-nav" aria-label="Games">
+	{#
+		The header has the same design as the header of Sortable
+		(https://github.com/Samwalton9/Sortable). Keep them the same.
+	#}
+	<header class="site-header">
+		{# The menu of other games, in the top left corner. #}
+		<details class="games-menu">
+			<summary class="games-menu-button">
+				<span class="games-menu-label">Games</span>
+				<span class="cdx-icon cdx-icon--x-small games-menu-arrow" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m17.5 4.75-7.5 7.5-7.5-7.5L1 6.25l9 9 9-9z"/></svg></span>
+			</summary>
+			<ul class="games-menu-list">
+				<li>
+					<span class="games-menu-current">
+						<span class="cdx-icon cdx-icon--small" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="{{ adminguessr_icon }}"/></svg></span>
+						Adminguessr
+					</span>
+				</li>
+				{% for game in other_games %}
+				<li>
+					<a href="{{ game.url }}">
+						<span class="cdx-icon cdx-icon--small" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="{{ game.icon }}"/></svg></span>
+						{{ game.name }}
+					</a>
+				</li>
+				{% endfor %}
+			</ul>
+		</details>
+		<h1 class="site-title"><a href="{{ url_for('index') }}"><svg class="site-logo" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ adminguessr_icon }}"/></svg>Adminguessr</a></h1>
+		<p class="tagline">A daily guessing game for Wikimedians</p>
+		{# Links to the two game modes. The link to the current mode is not a link. #}
+		<nav class="game-nav" aria-label="Game modes">
 			{% for endpoint, label in [('index', 'Classic'), ('userpage_index', 'User page')] %}
 				{% if request.endpoint == endpoint %}
 					<strong aria-current="page">{{ label }}</strong>
@@ -28,8 +57,11 @@
 				{% endif %}
 			{% endfor %}
 		</nav>
-		{% block instructions %}{% endblock %}
 	</header>
+
+	<div class="instructions">
+		{% block instructions %}{% endblock %}
+	</div>
 
 	<main id="app">
 		<p>Loading…</p>
@@ -41,6 +73,24 @@
 	</footer>
 
 	{% block game_template %}{% endblock %}
+
+	<script>
+		// Close the games menu when the user clicks outside it or presses Escape.
+		( () => {
+			const gamesMenu = document.querySelector( '.games-menu' );
+			document.addEventListener( 'click', ( event ) => {
+				if ( !gamesMenu.contains( event.target ) ) {
+					gamesMenu.open = false;
+				}
+			} );
+			document.addEventListener( 'keydown', ( event ) => {
+				if ( event.key === 'Escape' && gamesMenu.open ) {
+					gamesMenu.open = false;
+					gamesMenu.querySelector( 'summary' ).focus();
+				}
+			} );
+		} )();
+	</script>
 
 	<script src="{{ url_for('static', filename='vendor/vue/vue.global.prod.js') }}"></script>
 	<script src="{{ url_for('static', filename='vendor/codex/codex.umd.js') }}"></script>

@@ -15,10 +15,140 @@ body {
 	line-height: 1.6;
 }
 
-h1 {
+/*
+ * The header. It has the same design as the header of Sortable
+ * (https://github.com/Samwalton9/Sortable). Keep them the same.
+ */
+.site-header {
+	position: relative;
+	padding-top: 8px;
+	border-bottom: 1px solid var(--border-color-subtle);
+	text-align: center;
+}
+
+.site-title {
+	margin: 0;
 	font-family: 'Linux Libertine', 'Georgia', 'Times', serif;
+	font-size: 2rem;
 	font-weight: normal;
-	margin-bottom: 0;
+	line-height: 1.25;
+}
+
+.site-title a,
+.site-title a:visited {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--color-emphasized);
+	text-decoration: none;
+}
+
+.site-logo {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: currentColor;
+}
+
+.tagline {
+	margin: 4px 0 0;
+	color: var(--color-subtle);
+	font-size: 0.875rem;
+}
+
+/* The menu of other games, in the top left corner of the header. */
+.games-menu {
+	position: absolute;
+	top: 8px;
+	left: 0;
+	z-index: 1;
+	text-align: left;
+}
+
+.games-menu-button {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.875rem;
+	font-weight: bold;
+	cursor: pointer;
+	list-style: none;
+}
+
+.games-menu-arrow {
+	color: inherit;
+	transition: transform 0.1s;
+}
+
+.games-menu[open] .games-menu-arrow {
+	transform: rotate(180deg);
+}
+
+.games-menu-button::-webkit-details-marker {
+	display: none;
+}
+
+.games-menu-list {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	min-width: 10rem;
+	margin: 4px 0 0;
+	padding: 4px 0;
+	border: 1px solid var(--border-color-base);
+	border-radius: 2px;
+	background-color: var(--background-color-base);
+	box-shadow: 0 2px 4px 0 var(--box-shadow-color-alpha-base);
+	list-style: none;
+}
+
+.games-menu-list a,
+.games-menu-current {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+}
+
+/* The icons have the colour of the text next to them. */
+.games-menu-list .cdx-icon {
+	color: inherit;
+}
+
+.games-menu-list a {
+	text-decoration: none;
+}
+
+.games-menu-list a:hover {
+	background-color: var(--background-color-interactive-subtle);
+}
+
+.games-menu-current {
+	font-weight: bold;
+}
+
+/*
+ * On narrow screens, the word "Games" can overlap the title. Then only
+ * the arrow shows. Screen readers still read the word. The padding makes
+ * the arrow easier to tap, and the negative margin keeps it in place.
+ */
+@media (max-width: 480px) {
+	.games-menu-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+
+	.games-menu-button {
+		margin: -8px;
+		padding: 8px;
+	}
+}
+
+.instructions {
+	margin-top: 16px;
 }
 
 footer {
@@ -36,18 +166,19 @@ a:visited {
 }
 
 /*
- * The links to the two games, under the title. They look like Codex tabs:
- * the current game is blue and underlined.
+ * The links to the two game modes, at the bottom of the header. They look
+ * like Codex tabs: the current mode is blue and underlined. The underline
+ * is on top of the bottom border of the header.
  */
 .game-nav {
 	display: flex;
-	margin-top: 8px;
-	border-bottom: 1px solid var(--border-color-subtle);
+	justify-content: center;
+	margin-top: 12px;
 }
 
 .game-nav a,
 .game-nav strong {
-	/* The negative margin puts the underline on top of the nav border. */
+	/* The negative margin puts the underline on top of the header border. */
 	margin-bottom: -1px;
 	padding: 8px 16px;
 	border-bottom: 2px solid transparent;
@@ -213,9 +344,9 @@ a:visited {
 }
 
 /* Words in the instructions that name a colour. */
-header .facet--match,
-header .facet--partial,
-header .facet--miss {
+.instructions .facet--match,
+.instructions .facet--partial,
+.instructions .facet--miss {
 	padding: 0 4px;
 	font-weight: bold;
 }

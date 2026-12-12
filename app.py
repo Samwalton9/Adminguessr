@@ -35,6 +35,22 @@ USERPAGE_SECURITY_POLICY = (
 )
 
 
+# The icons are SVG paths in a 20 by 20 view box, like the Codex icons.
+# This is the "search" icon of Codex: a magnifying glass. Sortable uses
+# it for Adminguessr too, and static/favicon.svg has the same path.
+ADMINGUESSR_ICON = "M12.2 13.6a7 7 0 1 1 1.4-1.4l5.4 5.4-1.4 1.4zM3 8a5 5 0 1 0 10 0A5 5 0 0 0 3 8"
+
+# The other games in the games menu of the header.
+OTHER_GAMES = [
+    {
+        "name": "Sortable",
+        "url": "https://sortable.toolforge.org/",
+        # The sort arrows of a sortable wikitable.
+        "icon": "M10 1 17 8H3zM3 12h14l-7 7z",
+    },
+]
+
+
 class GameError(Exception):
     """An error that the API returns to the page, with an HTTP status code."""
 
@@ -42,6 +58,12 @@ class GameError(Exception):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+
+
+@app.context_processor
+def header_variables():
+    """Give every template the values that the header uses."""
+    return dict(adminguessr_icon=ADMINGUESSR_ICON, other_games=OTHER_GAMES)
 
 
 @app.errorhandler(GameError)
