@@ -85,7 +85,7 @@ toolforge deploy create
 toolforge deploy show
 
 # Get the data for the first time. This takes about 15 minutes.
-toolforge jobs run first-refresh --image tool-adminguessr/tool-adminguessr:latest \
+toolforge jobs run first-refresh --image tool-adminguessr/web:latest \
     --command refresh --mount=all --wait 1800
 ```
 
@@ -105,7 +105,7 @@ different one. Players who already guessed today start again when they
 reload the page. The script does not show the new admin.
 
 ```
-toolforge jobs run reset-today --image tool-adminguessr/tool-adminguessr:latest \
+toolforge jobs run reset-today --image tool-adminguessr/web:latest \
     --command reset-today --mount=all --wait
 ```
 
