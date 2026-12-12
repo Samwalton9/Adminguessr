@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://gitlab.wikimedia.org/repos/cloud/toolforge/components-api/-/raw/main/openapi/tool-config-schema.json
+# Toolforge configuration. See
+# https://wikitech.wikimedia.org/wiki/Help:Toolforge/Deploy_your_tool
+config_version: v1beta1
+# Each deployment gets this file again, so changes to it go live too.
+source_url: https://raw.githubusercontent.com/Samwalton9/Adminguessr/main/toolforge.yaml
+components:
+  # The website. It uses the "web" command in the Procfile.
+  web:
+    component_type: webservice
+    build:
+      repository: https://github.com/Samwalton9/Adminguessr
+      ref: main
+    run:
+      # The admin data and the targets are in the tool's home directory.
+      mount: all
+
+  # Get new admin data each day. It runs at a fixed time late in the UTC
+  # day, so the data does not change during a game day. It takes about
+  # 15 minutes.
+  refresh-data:
+    component_type: scheduled
+    build:
+      reuse_from: web
+    run:
+      # "refresh" is a command in the Procfile.
+      command: refresh
+      schedule: "0 22 * * *"
+      timeout: 1800
+      mount: all
+      emails: onfailure

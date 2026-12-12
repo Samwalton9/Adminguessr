@@ -57,50 +57,63 @@ Then open http://127.0.0.1:5000/.
 ## Run it on Toolforge
 
 The tool uses the Toolforge
-[Build Service](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Building_container_images).
-It makes a container image from this Git repository. The `Procfile` tells
-the image how to start the website (`web`) and how to refresh the data
-(`refresh`). `.python-version` sets the Python version.
+[Components Service](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Deploy_your_tool).
+`toolforge.yaml` lists the parts of the tool: the website (`web`) and the
+daily data refresh (`refresh-data`). Toolforge makes one container image
+from this Git repository for both of them. The `Procfile` tells the image
+how to start the website (`web`) and how to refresh the data (`refresh`).
+`.python-version` sets the Python version.
 
 The website and the daily job run in different containers, so they keep
 the data in the tool's home directory (`$TOOL_DATA_DIR/data`). This is
-why they both need `--mount=all`.
+why they both have `mount: all`.
 
 These steps assume the tool is called `adminguessr`. Push your changes to
-GitHub first, because the Build Service gets the code from there.
+GitHub first, because Toolforge gets the code and `toolforge.yaml` from
+there.
 
 ```
 ssh login.toolforge.org
 become adminguessr
 
-# Make the image, and wait for "Status: ok".
-toolforge build start https://github.com/Samwalton9/Adminguessr.git
-toolforge build show
+# Give Toolforge the configuration. Do this one time only: after this,
+# each deployment gets toolforge.yaml from GitHub again.
+curl https://raw.githubusercontent.com/Samwalton9/Adminguessr/main/toolforge.yaml | toolforge config create
+
+# Make the image and start the website and the daily job.
+toolforge deploy create
+toolforge deploy show
 
 # Get the data for the first time. This takes about 15 minutes.
 toolforge jobs run first-refresh --image tool-adminguessr/tool-adminguessr:latest \
     --command refresh --mount=all --wait 1800
-
-# Refresh the data every day.
-curl -o ~/jobs.yaml https://raw.githubusercontent.com/Samwalton9/Adminguessr/main/jobs.yaml
-toolforge jobs load ~/jobs.yaml
-
-# Start the website. The service.template file lets later
-# "toolforge webservice" commands use the same settings.
-printf 'type: buildservice\nmount: all\n' > ~/service.template
-toolforge webservice start
 ```
 
 To deploy changes later, push them to GitHub, then:
 
 ```
-toolforge build start https://github.com/Samwalton9/Adminguessr.git
-toolforge webservice restart
+toolforge deploy create
 ```
 
-The daily job uses the new image the next time it runs. To see the logs,
-use `toolforge webservice buildservice logs -f` or
+To see the logs, use `toolforge webservice buildservice logs -f` or
 `toolforge jobs logs refresh-data`.
+
+### Move from the old setup
+
+Before `toolforge.yaml`, the tool used `toolforge build start`,
+`toolforge webservice start` and a `jobs.yaml` file. To move a tool from
+that setup, stop the old website and delete the old job first. If you
+do not, the deployment fails because the tool's URL is already in use.
+
+```
+toolforge webservice stop
+toolforge jobs delete refresh-data
+rm ~/service.template ~/jobs.yaml
+```
+
+Then do the `toolforge config create` and `toolforge deploy create`
+steps above. The data stays in the tool's home directory, so you do not
+need to get it again.
 
 ### Replace today's admin
 
