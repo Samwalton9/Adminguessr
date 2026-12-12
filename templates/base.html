@@ -46,7 +46,7 @@
 			</ul>
 		</details>
 		<h1 class="site-title"><a href="{{ url_for('index') }}"><svg class="site-logo" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ adminguessr_icon }}"/></svg>Adminguessr</a></h1>
-		<p class="tagline">A daily guessing game for Wikimedians</p>
+		<p class="tagline">A daily Wikipedia admin guessing game</p>
 		{# Links to the two game modes. The link to the current mode is not a link. #}
 		<nav class="game-nav" aria-label="Game modes">
 			{% for endpoint, label in [('index', 'Classic'), ('userpage_index', 'User page')] %}
