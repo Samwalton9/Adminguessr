@@ -98,23 +98,6 @@ toolforge deploy create
 To see the logs, use `toolforge webservice buildservice logs -f` or
 `toolforge jobs logs refresh-data`.
 
-### Move from the old setup
-
-Before `toolforge.yaml`, the tool used `toolforge build start`,
-`toolforge webservice start` and a `jobs.yaml` file. To move a tool from
-that setup, stop the old website and delete the old job first. If you
-do not, the deployment fails because the tool's URL is already in use.
-
-```
-toolforge webservice stop
-toolforge jobs delete refresh-data
-rm ~/service.template ~/jobs.yaml
-```
-
-Then do the `toolforge config create` and `toolforge deploy create`
-steps above. The data stays in the tool's home directory, so you do not
-need to get it again.
-
 ### Replace today's admin
 
 If there is a problem with today's admin, `reset_today.py` picks a
