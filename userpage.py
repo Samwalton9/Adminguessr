@@ -98,7 +98,11 @@ class UserPageCleaner(HTMLParser):
         self.username_pattern = make_username_pattern(username)
         # Load the skin styles first, so the page's own styles can change them.
         self.stylesheet_urls = [SKIN_STYLES_URL]
+        # The tags and text of the body, in order. The text is not
+        # escaped yet, because get_html() must hide the username first.
         self.body_parts = []
+        # The positions in body_parts that hold page text.
+        self.text_part_indexes = []
         self.inside_body = False
         # Inside <script> or <style>, the text is code, not HTML.
         self.code_tag = None
@@ -152,10 +156,45 @@ class UserPageCleaner(HTMLParser):
             # CSS must not be escaped like HTML text.
             self.body_parts.append(data)
         else:
-            self.body_parts.append(html.escape(self.hide_username(data), quote=False))
+            self.text_part_indexes.append(len(self.body_parts))
+            self.body_parts.append(data)
+
+    def hide_username_in_text(self):
+        """Hide the username in the page text, also where tags split it.
+
+        For example, a signature can show "Exam" and "ple" in two links
+        with different colours. Each link has its own piece of text, so
+        we join all the pieces, find the username in the joined text,
+        and then change each piece that has a part of the username.
+        The first piece gets the replacement. We remove the part of the
+        username from the other pieces.
+        """
+        text_pieces = [self.body_parts[index] for index in self.text_part_indexes]
+        joined_text = "".join(text_pieces)
+        username_matches = list(self.username_pattern.finditer(joined_text))
+
+        piece_start = 0
+        for index, piece in zip(self.text_part_indexes, text_pieces):
+            piece_end = piece_start + len(piece)
+            new_piece = ""
+            # The position in joined_text up to which we have copied the piece.
+            copied_up_to = piece_start
+            for match in username_matches:
+                if match.end() <= piece_start or match.start() >= piece_end:
+                    continue
+                overlap_start = max(match.start(), piece_start)
+                overlap_end = min(match.end(), piece_end)
+                new_piece += joined_text[copied_up_to:overlap_start]
+                if overlap_start == match.start():
+                    new_piece += USERNAME_REPLACEMENT
+                copied_up_to = overlap_end
+            new_piece += joined_text[copied_up_to:piece_end]
+            self.body_parts[index] = html.escape(new_piece, quote=False)
+            piece_start = piece_end
 
     def get_html(self):
         """Return the cleaned copy as a complete HTML document."""
+        self.hide_username_in_text()
         stylesheets = "".join(
             f'<link rel="stylesheet" href="{html.escape(url)}">'
             for url in self.stylesheet_urls
