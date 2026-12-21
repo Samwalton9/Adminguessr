@@ -213,7 +213,7 @@ def load_userpage_game(request_date, request_game_id):
         raise GameError(NO_DATA_ERROR, 503)
 
     admins = game.admins_with_user_pages(admin_data["admins"])
-    target = game.get_target(today, admins, game.USERPAGE_TARGETS_FILE)
+    target = game.get_target(today, admins, game.USERPAGE_TARGETS_FILE, only_name=True)
     if request_game_id != target["game_id"]:
         raise GameError(GAME_CHANGED_ERROR, 409)
     return admins, target
@@ -226,7 +226,10 @@ def userpage_index():
     admin_data = game.load_admin_data()
     if app.debug and admin_data is not None:
         admins = game.admins_with_user_pages(admin_data["admins"])
-        debug_target_name = game.get_target(game.utc_today(), admins, game.USERPAGE_TARGETS_FILE)["name"]
+        debug_target = game.get_target(
+            game.utc_today(), admins, game.USERPAGE_TARGETS_FILE, only_name=True
+        )
+        debug_target_name = debug_target["name"]
     return render_template(
         "userpage.html",
         max_guesses=game.USERPAGE_MAX_GUESSES,
@@ -246,7 +249,7 @@ def userpage_debug_next_target():
     today = game.utc_today()
     admins = game.admins_with_user_pages(admin_data["admins"])
     targets = game.load_targets(game.USERPAGE_TARGETS_FILE)
-    target = game.choose_target(today, admins, targets, random.Random())
+    target = game.choose_target(today, admins, targets, random.Random(), only_name=True)
     game.save_target(today, target, targets, game.USERPAGE_TARGETS_FILE)
     return jsonify(ok=True)
 
@@ -259,7 +262,7 @@ def userpage_admin_list():
         raise GameError(NO_DATA_ERROR, 503)
     today = game.utc_today()
     admins = game.admins_with_user_pages(admin_data["admins"])
-    target = game.get_target(today, admins, game.USERPAGE_TARGETS_FILE)
+    target = game.get_target(today, admins, game.USERPAGE_TARGETS_FILE, only_name=True)
     return jsonify(
         date=today.isoformat(),
         game_id=target["game_id"],

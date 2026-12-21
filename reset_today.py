@@ -25,16 +25,18 @@ def main():
     if sys.argv[1:] == ["userpage"]:
         targets_file = game.USERPAGE_TARGETS_FILE
         admins = game.admins_with_user_pages(admin_data["admins"])
+        only_name = True
     else:
         targets_file = game.TARGETS_FILE
         admins = admin_data["admins"]
+        only_name = False
 
     today = game.utc_today()
     targets = game.load_targets(targets_file)
     # The current target of today is in `targets`, so choose_target()
     # does not choose it again. Use a random seed that is not the date,
     # so the choice is different from the first one.
-    target = game.choose_target(today, admins, targets, random.Random())
+    target = game.choose_target(today, admins, targets, random.Random(), only_name)
     game.save_target(today, target, targets, targets_file)
     print(f"Replaced the target in {targets_file.name} for {today.isoformat()}.")
 

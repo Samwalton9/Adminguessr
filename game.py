@@ -68,13 +68,14 @@ def admins_with_user_pages(admins):
     return [admin for admin in admins if admin.get("has_user_page", True)]
 
 
-def get_target(today, admins, targets_file=TARGETS_FILE):
+def get_target(today, admins, targets_file=TARGETS_FILE, only_name=False):
     """Return the target admin for the date `today`.
 
     The first request of each day picks the target and saves it in
     `targets_file`. We save a copy of the admin's information, so the
     answer does not change if the data is refreshed during the day.
-    Each game uses a different targets file.
+    Each game uses a different targets file. If `only_name` is True, we
+    only save the name and the game ID (see choose_target()).
     """
     targets = load_targets(targets_file)
     if today.isoformat() in targets:
@@ -84,18 +85,22 @@ def get_target(today, admins, targets_file=TARGETS_FILE):
     # the same time pick the same admin and the same game ID. The seed
     # also has the file name, so each game makes a different choice.
     random_generator = random.Random(f"{targets_file.name} {today.isoformat()}")
-    target = choose_target(today, admins, targets, random_generator)
+    target = choose_target(today, admins, targets, random_generator, only_name)
     save_target(today, target, targets, targets_file)
     return target
 
 
-def choose_target(today, admins, targets, random_generator):
+def choose_target(today, admins, targets, random_generator, only_name=False):
     """Choose an admin who was not a target in the last NO_REPEAT_DAYS days.
 
     Returns a copy of the admin's information with a new "game_id". The
     page saves the game ID with the player's guesses. If we replace the
     target of a day (see reset_today.py), the game ID changes, and the
     page knows that the saved guesses are for a different target.
+
+    The user page game does not compare facets, so it only needs the
+    name. Then use `only_name=True`, and the copy has only "name" and
+    "game_id".
     """
     recent_target_names = {
         target["name"]
@@ -110,7 +115,10 @@ def choose_target(today, admins, targets, random_generator):
     target = random_generator.choice(candidates)
     # The game ID is random. It must not come from the admin's name,
     # because then players could find the answer from it.
-    return {**target, "game_id": f"{random_generator.getrandbits(64):016x}"}
+    game_id = f"{random_generator.getrandbits(64):016x}"
+    if only_name:
+        return {"name": target["name"], "game_id": game_id}
+    return {**target, "game_id": game_id}
 
 
 def save_target(today, target, targets, targets_file=TARGETS_FILE):
