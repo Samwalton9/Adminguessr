@@ -37,9 +37,10 @@ createApp( {
 			status: 'playing',
 			// The names that the player can choose from in the last chance.
 			lastChanceOptions: [],
-			// True while the page sends the last-chance choice, so the
-			// player cannot choose two names.
-			isSendingLastChance: false,
+			// True while the page sends a guess and waits for the result.
+			// The player cannot guess again until it comes back, so a slow
+			// connection does not send the same guess two times.
+			isSendingGuess: false,
 			// Today's admin, after the player runs out of guesses.
 			answer: null,
 			selectedName: null,
@@ -128,10 +129,11 @@ createApp( {
 		},
 
 		async submitGuess() {
-			if ( !this.selectedName ) {
+			if ( !this.selectedName || this.isSendingGuess ) {
 				return;
 			}
 			this.errorMessage = null;
+			this.isSendingGuess = true;
 
 			try {
 				const guessResult = await this.sendGuess( this.selectedName );
@@ -150,6 +152,8 @@ createApp( {
 			} catch ( error ) {
 				this.errorMessage = error.message;
 				return;
+			} finally {
+				this.isSendingGuess = false;
 			}
 
 			this.selectedName = null;
@@ -160,8 +164,11 @@ createApp( {
 
 		// The player chooses one of the names in the last chance.
 		async chooseLastChance( name ) {
+			if ( this.isSendingGuess ) {
+				return;
+			}
 			this.errorMessage = null;
-			this.isSendingLastChance = true;
+			this.isSendingGuess = true;
 			try {
 				const guessResult = await this.sendGuess( name );
 				if ( guessResult.correct ) {
@@ -174,13 +181,16 @@ createApp( {
 				this.errorMessage = error.message;
 				return;
 			} finally {
-				this.isSendingLastChance = false;
+				this.isSendingGuess = false;
 			}
 			this.saveCurrentProgress();
 		},
 
 		// Send a guess to the API and add the result to the guesses.
 		async sendGuess( name ) {
+			if ( this.guesses.some( ( guess ) => guess.name === name ) ) {
+				throw new Error( 'You already guessed ' + name + '.' );
+			}
 			const guessResult = await fetchJson( 'api/guess', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },

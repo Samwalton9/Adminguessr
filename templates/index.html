@@ -46,7 +46,7 @@
 			>
 				<template #no-results>No matching admins.</template>
 			</cdx-lookup>
-			<cdx-button action="progressive" weight="primary" :disabled="!selectedName">
+			<cdx-button action="progressive" weight="primary" :disabled="!selectedName || isSendingGuess">
 				Guess
 			</cdx-button>
 		</form>
@@ -67,7 +67,7 @@
 				<cdx-button
 					v-for="name in lastChanceOptions"
 					:key="name"
-					:disabled="isSendingLastChance"
+					:disabled="isSendingGuess"
 					@click="chooseLastChance(name)"
 				>
 					{{ name }}
